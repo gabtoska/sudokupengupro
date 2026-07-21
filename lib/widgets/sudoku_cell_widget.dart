@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
 
+/// A single Sudoku cell with premium micro-animations:
+///  • numbers spring in with a soft overshoot,
+///  • highlight states cross-fade smoothly,
+///  • the selected cell gets an accent ring,
+///  • completing a row/column/box triggers a celebratory pulse.
 class SudokuCellWidget extends StatefulWidget {
   final int index;
   final int? value;
@@ -34,49 +40,59 @@ class SudokuCellWidget extends StatefulWidget {
 }
 
 class _SudokuCellWidgetState extends State<SudokuCellWidget>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _scaleController;
-  late Animation<double> _scaleAnimation;
+    with TickerProviderStateMixin {
+  late final AnimationController _popController = AnimationController(
+    duration: AppDurations.cellPop,
+    vsync: this,
+    value: 1,
+  );
+  late final Animation<double> _popScale = Tween<double>(
+    begin: 0.4,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: _popController, curve: AppCurves.spring));
 
-  @override
-  void initState() {
-    super.initState();
-    _scaleController = AnimationController(
-      duration: const Duration(milliseconds: 200),
-      vsync: this,
-    );
-    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(parent: _scaleController, curve: Curves.elasticOut),
-    );
-  }
+  late final AnimationController _pulseController = AnimationController(
+    duration: AppDurations.slow,
+    vsync: this,
+  );
+  late final Animation<double> _pulseScale = TweenSequence<double>([
+    TweenSequenceItem(
+        tween: Tween(begin: 1.0, end: 1.16)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 40),
+    TweenSequenceItem(
+        tween: Tween(begin: 1.16, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeIn)),
+        weight: 60),
+  ]).animate(_pulseController);
 
   @override
   void didUpdateWidget(SudokuCellWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value && widget.value != null) {
-      _scaleController.forward(from: 0);
+      _popController.forward(from: 0);
     }
-    if (oldWidget.isCompleted != widget.isCompleted && widget.isCompleted) {
-      _scaleController.forward(from: 0);
+    if (!oldWidget.isCompleted && widget.isCompleted) {
+      _pulseController.forward(from: 0);
     }
   }
 
   @override
   void dispose() {
-    _scaleController.dispose();
+    _popController.dispose();
+    _pulseController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final theme = Theme.of(context);
 
     Color backgroundColor;
-    if (widget.isSelected) {
-      backgroundColor = AppTheme.selectedCellColor(brightness);
-    } else if (widget.isInvalid) {
+    if (widget.isInvalid || widget.isError) {
       backgroundColor = AppTheme.errorCellColor(brightness);
+    } else if (widget.isSelected) {
+      backgroundColor = AppTheme.selectedCellColor(brightness);
     } else if (widget.isSameNumber) {
       backgroundColor = AppTheme.sameNumberCellColor(brightness);
     } else if (widget.isPeer) {
@@ -94,7 +110,7 @@ class _SudokuCellWidgetState extends State<SudokuCellWidget>
       textColor = AppTheme.userNumberColor(brightness);
     }
 
-    final textTheme = theme.textTheme;
+    final accent = Theme.of(context).colorScheme.primary;
 
     return GestureDetector(
       onTap: widget.onTap,
@@ -103,49 +119,69 @@ class _SudokuCellWidgetState extends State<SudokuCellWidget>
         label: _buildSemanticLabel(),
         button: true,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          color: backgroundColor,
-          child: widget.value != null
-              ? Center(
-                  child: ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: Text(
-                      '${widget.value}',
-                      style: textTheme.headlineSmall?.copyWith(
-                        fontSize: 22,
-                        fontWeight:
-                            widget.isGiven ? FontWeight.w700 : FontWeight.w600,
-                        color: textColor,
-                      ),
-                    ),
-                  ),
-                )
-              : widget.notes.isNotEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: GridView.count(
-                        crossAxisCount: 3,
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: List.generate(9, (i) {
-                          final noteNum = i + 1;
-                          final hasNote = widget.notes.contains(noteNum);
-                          return Center(
-                            child: Text(
-                              hasNote ? '$noteNum' : '',
-                              style: textTheme.bodySmall?.copyWith(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w500,
-                                color: AppTheme.noteNumberColor(brightness),
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+          duration: AppDurations.fast,
+          curve: AppCurves.smooth,
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            border: widget.isSelected
+                ? Border.all(color: accent, width: 2)
+                : null,
+            borderRadius: widget.isSelected
+                ? BorderRadius.circular(AppRadius.xs)
+                : BorderRadius.zero,
+          ),
+          child: Center(child: _buildContent(context, textColor)),
         ),
       ),
     );
+  }
+
+  Widget _buildContent(BuildContext context, Color textColor) {
+    if (widget.value != null) {
+      return ScaleTransition(
+        scale: _popScale,
+        child: ScaleTransition(
+          scale: _pulseScale,
+          child: Text(
+            '${widget.value}',
+            style: TextStyle(
+              fontSize: 23,
+              height: 1,
+              fontWeight: widget.isGiven ? FontWeight.w700 : FontWeight.w600,
+              letterSpacing: -0.5,
+              color: textColor,
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (widget.notes.isNotEmpty) {
+      final noteColor = AppTheme.noteNumberColor(Theme.of(context).brightness);
+      return Padding(
+        padding: const EdgeInsets.all(2),
+        child: GridView.count(
+          crossAxisCount: 3,
+          physics: const NeverScrollableScrollPhysics(),
+          children: List.generate(9, (i) {
+            final noteNum = i + 1;
+            final hasNote = widget.notes.contains(noteNum);
+            return Center(
+              child: Text(
+                hasNote ? '$noteNum' : '',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                  color: noteColor,
+                ),
+              ),
+            );
+          }),
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 
   String _buildSemanticLabel() {

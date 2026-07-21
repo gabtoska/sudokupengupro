@@ -1,69 +1,117 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'providers/settings_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'services/audio_service.dart';
 import 'services/storage_service.dart';
 import 'theme/app_theme.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final storageService = StorageService();
-  await storageService.init();
+  // Edge-to-edge, premium translucent system chrome.
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  final storage = StorageService();
+  await storage.init();
+
+  final audio = AudioService();
+  try {
+    await audio.init();
+  } catch (_) {
+    // Audio is best-effort; never block startup on it.
+  }
 
   runApp(
     ProviderScope(
       overrides: [
-        storageServiceProvider.overrideWithValue(storageService),
+        storageServiceProvider.overrideWithValue(storage),
+        audioServiceProvider.overrideWithValue(audio),
       ],
-      child: const SudokuPenguProApp(),
+      child: const SudokuPenguApp(),
     ),
   );
 }
 
-class SudokuPenguProApp extends ConsumerStatefulWidget {
-  const SudokuPenguProApp({super.key});
+class SudokuPenguApp extends ConsumerStatefulWidget {
+  const SudokuPenguApp({super.key});
 
   @override
-  ConsumerState<SudokuPenguProApp> createState() => _SudokuPenguProAppState();
+  ConsumerState<SudokuPenguApp> createState() => _SudokuPenguAppState();
 }
 
-class _SudokuPenguProAppState extends ConsumerState<SudokuPenguProApp>
-    with WidgetsBindingObserver {
+class _SudokuPenguAppState extends ConsumerState<SudokuPenguApp> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    // Push persisted audio/haptics preferences into the services once bound.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(settingsProvider.notifier).applyAudioSettings();
     });
   }
 
   @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangePlatformBrightness() {
-    // Let the system brightness changes be handled by the user toggle
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(settingsProvider);
+    final isDarkMode = ref.watch(settingsProvider.select((s) => s.isDarkMode));
+    final hasOnboarded =
+        ref.watch(settingsProvider.select((s) => s.hasCompletedOnboarding));
 
     return MaterialApp(
       title: 'Sudoku Pengu Pro',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: settings.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      home: settings.hasCompletedOnboarding
-          ? const HomeScreen()
-          : const OnboardingScreen(),
+      themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      scrollBehavior: const AppScrollBehavior(),
+      builder: (context, child) {
+        // Keep status-bar icon brightness in sync with the active theme.
+        final brightness = Theme.of(context).brightness;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light.copyWith(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: Colors.transparent,
+                )
+              : SystemUiOverlayStyle.dark.copyWith(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: Colors.transparent,
+                ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: hasOnboarded ? const HomeScreen() : const OnboardingScreen(),
     );
   }
+}
+
+/// One scroll feel on every platform: an iOS-style bounce with no Android glow,
+/// plus mouse + touch drag so the app behaves identically on mobile, web and
+/// desktop.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
+
+  @override
+  Widget buildOverscrollIndicator(
+          BuildContext context, Widget child, ScrollableDetails details) =>
+      child;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 }

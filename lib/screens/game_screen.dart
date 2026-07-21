@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/game_provider.dart';
 import '../providers/settings_provider.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
 import '../widgets/action_buttons.dart';
 import '../widgets/confetti_overlay.dart';
+import '../widgets/gradient_background.dart';
 import '../widgets/number_pad.dart';
+import '../widgets/pressable.dart';
 import '../widgets/sudoku_grid.dart';
 import 'win_screen.dart';
 
@@ -30,6 +34,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   void _startTimer() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
       final gameState = ref.read(gameProvider);
       if (gameState.status == GameStatus.playing) {
         setState(() {
@@ -115,53 +120,27 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           ref.read(gameProvider.notifier).updateTimer(_elapsed);
         }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () => Navigator.of(context).pop(),
-            tooltip: 'Close game',
-          ),
-          title: Text(
-            puzzle.isDailyChallenge
-                ? 'Daily Challenge'
-                : puzzle.difficulty.label,
-          ),
-          actions: [
-            if (settings.showTimer)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(
-                  child: Text(
-                    _formatDuration(_elapsed),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: [const FontFeature.tabularFigures()],
-                        ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+      child: GradientScaffold(
+        appBar: _buildAppBar(context, puzzle.isDailyChallenge
+            ? 'Daily Challenge'
+            : puzzle.difficulty.label,
+            settings.showTimer ? _formatDuration(_elapsed) : null),
         body: SafeArea(
           child: ConfettiOverlay(
             celebrate: gameState.completedRowColsBoxes.isNotEmpty,
             child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.lg),
               child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: _StatusBar(
+                children: [
+                  _StatusBar(
                     mistakes: gameState.mistakes,
                     mistakeLimit: settings.mistakeLimit,
                     moveCount: gameState.moveCount,
                     hintsRemaining: gameState.hintsRemaining,
                   ),
-                ),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: SudokuGrid(
+                  const SizedBox(height: AppSpacing.md),
+                  SudokuGrid(
                     cellValues: cellValues,
                     cellGiven: cellGiven,
                     cellNotes: cellNotes,
@@ -170,61 +149,112 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                     peerIndices: peerIndices,
                     sameNumberIndices: sameNumberIndices,
                     invalidIndices: gameState.invalidCellIndices.toSet(),
-                    completedIndices: gameState.completedRowColsBoxes.toSet(),
+                    completedIndices:
+                        gameState.completedRowColsBoxes.toSet(),
                     onCellTap: (index) {
                       ref.read(gameProvider.notifier).selectCell(index);
                     },
                   ),
-                ),
-                const SizedBox(height: 16),
-                if (gameState.status == GameStatus.lost)
-                  _GameOverBanner(
-                    onNewGame: () {
-                      _navigatedToWin = false;
-                      _elapsed = Duration.zero;
-                      ref.read(gameProvider.notifier).newGame(puzzle.difficulty);
-                    },
-                  )
-                else ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: ActionButtons(
+                  const SizedBox(height: AppSpacing.lg),
+                  if (gameState.status == GameStatus.lost)
+                    _GameOverBanner(
+                      onNewGame: () {
+                        _navigatedToWin = false;
+                        _elapsed = Duration.zero;
+                        ref
+                            .read(gameProvider.notifier)
+                            .newGame(puzzle.difficulty);
+                      },
+                    )
+                  else ...[
+                    ActionButtons(
                       notesMode: gameState.notesMode,
                       canUndo: gameState.canUndo,
                       canRedo: gameState.canRedo,
                       hintsRemaining: gameState.hintsRemaining,
                       hasSelection: selectedIndex != null,
-                      onUndo: () =>
-                          ref.read(gameProvider.notifier).undo(),
-                      onRedo: () =>
-                          ref.read(gameProvider.notifier).redo(),
+                      onUndo: () => ref.read(gameProvider.notifier).undo(),
+                      onRedo: () => ref.read(gameProvider.notifier).redo(),
                       onErase: () =>
                           ref.read(gameProvider.notifier).eraseCell(),
                       onNotes: () =>
                           ref.read(gameProvider.notifier).toggleNotesMode(),
-                      onHint: () =>
-                          ref.read(gameProvider.notifier).useHint(),
+                      onHint: () => ref.read(gameProvider.notifier).useHint(),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: NumberPad(
+                    const SizedBox(height: AppSpacing.md),
+                    NumberPad(
                       remainingCounts: remainingCounts,
                       notesMode: gameState.notesMode,
                       onNumberTap: (number) {
                         ref.read(gameProvider.notifier).enterNumber(number);
                       },
                     ),
-                  ),
+                  ],
                 ],
-                const SizedBox(height: 16),
-              ],
-            ),
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar(
+      BuildContext context, String title, String? time) {
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    return AppBar(
+      leadingWidth: 64,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: AppSpacing.md),
+        child: Pressable(
+          onTap: () => Navigator.of(context).pop(),
+          pressedScale: 0.88,
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppTheme.surface(brightness),
+              shape: BoxShape.circle,
+              border:
+                  Border.all(color: AppTheme.border(brightness), width: 1),
+              boxShadow: AppShadows.soft(brightness),
+            ),
+            child: const Icon(Icons.close_rounded, size: 22),
+          ),
+        ),
+      ),
+      title: Text(title),
+      actions: [
+        if (time != null)
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.md),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.surface(brightness),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border:
+                    Border.all(color: AppTheme.border(brightness), width: 1),
+                boxShadow: AppShadows.soft(brightness),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.timer_outlined,
+                      size: 15, color: theme.colorScheme.primary),
+                  const SizedBox(width: 5),
+                  Text(
+                    time,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -250,73 +280,91 @@ class _StatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        _StatusItem(
-          icon: Icons.error_outline,
-          label: 'Mistakes',
-          value: mistakeLimit > 0 ? '$mistakes / $mistakeLimit' : '$mistakes',
-          color: mistakes > 0
-              ? Theme.of(context).colorScheme.error
-              : Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
+        Expanded(
+          child: _StatChip(
+            icon: Icons.favorite_rounded,
+            value: mistakeLimit > 0 ? '$mistakes/$mistakeLimit' : '$mistakes',
+            label: 'Mistakes',
+            accent: mistakes > 0 ? theme.colorScheme.error : null,
+          ),
         ),
-        _StatusItem(
-          icon: Icons.touch_app_outlined,
-          label: 'Moves',
-          value: '$moveCount',
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: _StatChip(
+            icon: Icons.touch_app_rounded,
+            value: '$moveCount',
+            label: 'Moves',
+          ),
         ),
-        _StatusItem(
-          icon: Icons.lightbulb_outline,
-          label: 'Hints',
-          value: '$hintsRemaining',
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: _StatChip(
+            icon: Icons.lightbulb_rounded,
+            value: '$hintsRemaining',
+            label: 'Hints',
+          ),
         ),
       ],
     );
   }
 }
 
-class _StatusItem extends StatelessWidget {
+class _StatChip extends StatelessWidget {
   final IconData icon;
-  final String label;
   final String value;
-  final Color color;
+  final String label;
+  final Color? accent;
 
-  const _StatusItem({
+  const _StatChip({
     required this.icon,
-    required this.label,
     required this.value,
-    required this.color,
+    required this.label,
+    this.accent,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 4),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: color,
-                  ),
-            ),
-          ],
-        ),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.4),
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final color = accent ?? AppTheme.textSecondary(brightness);
+    return Container(
+      padding:
+          const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: 6),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(brightness),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppTheme.border(brightness), width: 1),
+        boxShadow: AppShadows.soft(brightness),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: color),
+              const SizedBox(width: 5),
+              Text(
+                value,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: accent,
+                ),
               ),
-        ),
-      ],
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppTheme.textTertiary(brightness),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -328,43 +376,47 @@ class _GameOverBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Card(
-        color: Theme.of(context).colorScheme.errorContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              Icon(
-                Icons.sentiment_dissatisfied,
-                size: 48,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Too many mistakes!',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Don\'t worry, the penguin believes in you.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onErrorContainer,
-                    ),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: onNewGame,
-                icon: const Icon(Icons.refresh),
-                label: const Text('New Game'),
-              ),
-            ],
-          ),
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: theme.colorScheme.error.withValues(alpha: 0.35),
+          width: 1,
         ),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.sentiment_dissatisfied_rounded,
+              size: 48, color: theme.colorScheme.error),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Too many mistakes!',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.error,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "Don't worry — the penguin believes in you.",
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppTheme.textSecondary(theme.brightness),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: onNewGame,
+              icon: const Icon(Icons.refresh_rounded, size: 20),
+              label: const Text('New Game'),
+            ),
+          ),
+        ],
       ),
     );
   }

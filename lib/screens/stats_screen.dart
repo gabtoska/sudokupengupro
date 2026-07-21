@@ -3,6 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/difficulty.dart';
 import '../models/game_stats.dart';
 import '../providers/stats_provider.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/gradient_background.dart';
+import '../widgets/pressable.dart';
+
+const _difficultyColors = {
+  Difficulty.easy: AppColors.diffEasy,
+  Difficulty.medium: AppColors.diffMedium,
+  Difficulty.hard: AppColors.diffHard,
+  Difficulty.expert: AppColors.diffExpert,
+};
 
 class StatsScreen extends ConsumerWidget {
   const StatsScreen({super.key});
@@ -12,189 +24,108 @@ class StatsScreen extends ConsumerWidget {
     final stats = ref.watch(statsProvider);
     final summary = ref.read(statsProvider.notifier).getSummary();
 
-    return Scaffold(
+    return GradientScaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.md),
+          child: CircleIconButton(
+            icon: Icons.arrow_back_ios_new_rounded,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+        ),
         title: const Text('Statistics'),
       ),
       body: SafeArea(
+        top: false,
         child: stats.isEmpty
-            ? _EmptyState(context)
+            ? const _EmptyState()
             : ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.xxl),
                 children: [
-                  _SummaryCards(summary: summary),
-                  const SizedBox(height: 16),
-                  _SectionHeader(context, 'Best Times'),
-                  Card(
-                    child: Column(
-                      children: Difficulty.values.map((d) {
-                        final best = summary.bestTimes[d];
-                        return ListTile(
-                          leading: _DifficultyDot(difficulty: d),
-                          title: Text(d.label),
-                          trailing: Text(
-                            best != null ? _formatDuration(best) : '—',
-                            style:
-                                Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _SectionHeader(context, 'Games Played'),
-                  Card(
-                    child: Column(
-                      children: Difficulty.values.map((d) {
-                        final played = summary.gamesPlayed[d] ?? 0;
-                        final avg = summary.averageTimes[d];
-                        return ListTile(
-                          leading: _DifficultyDot(difficulty: d),
-                          title: Text(d.label),
-                          subtitle: Text(
-                            avg != null
-                                ? 'Avg: ${_formatDuration(Duration(seconds: avg.round()))}'
-                                : 'No games',
-                          ),
-                          trailing: Text(
-                            '$played',
-                            style:
-                                Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _SectionHeader(context, 'Recent Games'),
-                  ...stats.reversed.take(10).map((s) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Card(
-                          child: ListTile(
-                            leading: _DifficultyDot(difficulty: s.difficulty),
-                            title: Text(
-                              s.isDailyChallenge
-                                  ? 'Daily Challenge'
-                                  : s.difficulty.label,
-                            ),
-                            subtitle: Text(
-                              '${_formatDuration(s.timeElapsed)} • '
-                              '${s.mistakes} mistakes • '
-                              '${s.hintsUsed} hints',
-                            ),
-                            trailing: Text(
-                              _formatDate(s.completedAt),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
+                  _SummaryRow(summary: summary),
+                  const SizedBox(height: AppSpacing.xl),
+                  const _SectionHeader('Best Times'),
+                  const SizedBox(height: AppSpacing.sm),
+                  _GroupCard(
+                    children: [
+                      for (final d in Difficulty.values)
+                        _StatLine(
+                          difficulty: d,
+                          title: d.label,
+                          trailing: summary.bestTimes[d] != null
+                              ? _formatDuration(summary.bestTimes[d]!)
+                              : '—',
                         ),
-                      )),
-                  const SizedBox(height: 24),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  const _SectionHeader('Games Played'),
+                  const SizedBox(height: AppSpacing.sm),
+                  _GroupCard(
+                    children: [
+                      for (final d in Difficulty.values)
+                        _StatLine(
+                          difficulty: d,
+                          title: d.label,
+                          subtitle: summary.averageTimes[d] != null
+                              ? 'Avg ${_formatDuration(Duration(seconds: summary.averageTimes[d]!.round()))}'
+                              : 'No games',
+                          trailing: '${summary.gamesPlayed[d] ?? 0}',
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  const _SectionHeader('Recent Games'),
+                  const SizedBox(height: AppSpacing.sm),
+                  ...stats.reversed.take(10).map(
+                        (s) => Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: _RecentGameCard(stat: s),
+                        ),
+                      ),
                 ],
               ),
       ),
     );
   }
 
-  Widget _EmptyState(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.bar_chart_outlined,
-              size: 64,
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.2),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No games yet',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
-                  ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Complete your first puzzle to see stats here!',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.4),
-                  ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _SectionHeader(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-      ),
-    );
-  }
-
-  String _formatDuration(Duration d) {
-    final m = d.inMinutes;
-    final s = d.inSeconds % 60;
-    return '${m}m ${s}s';
-  }
-
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final diff = now.difference(date);
-    if (diff.inHours < 1) return 'Just now';
-    if (diff.inDays < 1) return '${diff.inHours}h ago';
-    if (diff.inDays < 7) return '${diff.inDays}d ago';
-    return '${date.month}/${date.day}';
-  }
+  String _formatDuration(Duration d) => '${d.inMinutes}m ${d.inSeconds % 60}s';
 }
 
-class _SummaryCards extends StatelessWidget {
+class _SummaryRow extends StatelessWidget {
   final StatsSummary summary;
-
-  const _SummaryCards({required this.summary});
+  const _SummaryRow({required this.summary});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         Expanded(
-          child: _StatCard(
-            icon: Icons.games_outlined,
+          child: _SummaryCard(
+            icon: Icons.grid_view_rounded,
             label: 'Total',
             value: '${summary.totalGames}',
-            color: Theme.of(context).colorScheme.primary,
+            color: AppColors.brandBlue,
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: _StatCard(
-            icon: Icons.local_fire_department,
+          child: _SummaryCard(
+            icon: Icons.local_fire_department_rounded,
             label: 'Streak',
             value: '${summary.currentStreak}',
-            color: const Color(0xFFF5A623),
+            color: AppColors.brandAmber,
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: _StatCard(
-            icon: Icons.emoji_events,
-            label: 'Best Streak',
+          child: _SummaryCard(
+            icon: Icons.emoji_events_rounded,
+            label: 'Best',
             value: '${summary.bestStreak}',
-            color: const Color(0xFF5FC9A8),
+            color: AppColors.brandMint,
           ),
         ),
       ],
@@ -202,13 +133,13 @@ class _SummaryCards extends StatelessWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
+class _SummaryCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
   final Color color;
 
-  const _StatCard({
+  const _SummaryCard({
     required this.icon,
     required this.label,
     required this.value,
@@ -217,52 +148,264 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(brightness),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppTheme.border(brightness), width: 1),
+        boxShadow: AppShadows.soft(brightness),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              gradient: AppGradients.forColor(color),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              boxShadow: AppShadows.glow(color, opacity: 0.3),
             ),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
-                  ),
+            child: Icon(icon, color: Colors.white, size: 20),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            value,
+            style: theme.textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppTheme.textTertiary(brightness),
+              fontWeight: FontWeight.w600,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _DifficultyDot extends StatelessWidget {
-  final Difficulty difficulty;
-
-  const _DifficultyDot({required this.difficulty});
+class _GroupCard extends StatelessWidget {
+  final List<Widget> children;
+  const _GroupCard({required this.children});
 
   @override
   Widget build(BuildContext context) {
-    final colors = {
-      Difficulty.easy: const Color(0xFF5FC9A8),
-      Difficulty.medium: const Color(0xFF4A90E2),
-      Difficulty.hard: const Color(0xFFF5A623),
-      Difficulty.expert: const Color(0xFFE57373),
-    };
-
+    final brightness = Theme.of(context).brightness;
+    final divided = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      divided.add(children[i]);
+      if (i != children.length - 1) {
+        divided.add(Divider(
+          height: 1,
+          thickness: 1,
+          indent: AppSpacing.md,
+          color: AppTheme.border(brightness).withValues(alpha: 0.6),
+        ));
+      }
+    }
     return Container(
-      width: 12,
-      height: 12,
       decoration: BoxDecoration(
-        color: colors[difficulty],
-        shape: BoxShape.circle,
+        color: AppTheme.surface(brightness),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppTheme.border(brightness), width: 1),
+        boxShadow: AppShadows.soft(brightness),
+      ),
+      child: Column(children: divided),
+    );
+  }
+}
+
+class _StatLine extends StatelessWidget {
+  final Difficulty difficulty;
+  final String title;
+  final String? subtitle;
+  final String trailing;
+
+  const _StatLine({
+    required this.difficulty,
+    required this.title,
+    this.subtitle,
+    required this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: _difficultyColors[difficulty],
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w600)),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppTheme.textTertiary(theme.brightness),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            trailing,
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentGameCard extends StatelessWidget {
+  final GameStats stat;
+  const _RecentGameCard({required this.stat});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final color = _difficultyColors[stat.difficulty]!;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(brightness),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppTheme.border(brightness), width: 1),
+        boxShadow: AppShadows.soft(brightness),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Icon(
+              stat.isDailyChallenge
+                  ? Icons.today_rounded
+                  : Icons.grid_view_rounded,
+              color: color,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stat.isDailyChallenge
+                      ? 'Daily Challenge'
+                      : stat.difficulty.label,
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  '${_formatDuration(stat.timeElapsed)} · '
+                  '${stat.mistakes} mistakes · ${stat.hintsUsed} hints',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.textTertiary(brightness),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            _formatDate(stat.completedAt),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppTheme.textTertiary(brightness),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDuration(Duration d) => '${d.inMinutes}m ${d.inSeconds % 60}s';
+
+  String _formatDate(DateTime date) {
+    final diff = DateTime.now().difference(date);
+    if (diff.inHours < 1) return 'Just now';
+    if (diff.inDays < 1) return '${diff.inHours}h ago';
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    return '${date.month}/${date.day}';
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xxl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.insights_rounded,
+                size: 64, color: AppTheme.textTertiary(theme.brightness)),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'No games yet',
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: AppTheme.textSecondary(theme.brightness),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Complete your first puzzle to see stats here!',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppTheme.textTertiary(theme.brightness),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

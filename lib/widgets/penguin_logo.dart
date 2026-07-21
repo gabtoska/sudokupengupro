@@ -6,24 +6,58 @@ class PenguinLogo extends StatelessWidget {
   final bool animated;
   final bool happy;
 
+  /// Draws a luminous circular medallion behind the mascot so the dark-bodied
+  /// penguin reads crisply on both light and dark themes.
+  final bool backdrop;
+
   const PenguinLogo({
     super.key,
     this.size = 120,
     this.animated = false,
     this.happy = false,
+    this.backdrop = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (animated) {
-      return _AnimatedPenguin(size: size, happy: happy);
+    final penguin = animated
+        ? _AnimatedPenguin(size: size * 0.72, happy: happy)
+        : SizedBox(
+            width: size * 0.72,
+            height: size * 0.72,
+            child: CustomPaint(painter: _PenguinPainter(happy: happy)),
+          );
+
+    if (!backdrop) {
+      return SizedBox(width: size, height: size, child: Center(child: penguin));
     }
-    return SizedBox(
+
+    final accent = Theme.of(context).colorScheme.primary;
+    return Container(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _PenguinPainter(happy: happy),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const RadialGradient(
+          center: Alignment(-0.2, -0.35),
+          radius: 0.95,
+          colors: [Color(0xFFFFFFFF), Color(0xFFE8EDF8)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: 0.28),
+            blurRadius: size * 0.24,
+            offset: Offset(0, size * 0.08),
+          ),
+          BoxShadow(
+            color: const Color(0x1A1A2340),
+            blurRadius: size * 0.12,
+            offset: Offset(0, size * 0.03),
+          ),
+        ],
       ),
+      child: penguin,
     );
   }
 }

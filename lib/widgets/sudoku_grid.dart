@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
 import 'sudoku_cell_widget.dart';
 
+/// The 9×9 board. A softly shadowed, rounded surface with crisp box
+/// separators painted above an animated cell grid.
 class SudokuGrid extends StatelessWidget {
   final List<int?> cellValues;
   final List<bool> cellGiven;
@@ -35,59 +38,53 @@ class SudokuGrid extends StatelessWidget {
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
+        padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
           color: AppTheme.gridBackground(brightness),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: brightness == Brightness.light
-                  ? const Color(0xFF2E3440).withValues(alpha:0.06)
-                  : Colors.black.withValues(alpha:0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppTheme.border(brightness), width: 1),
+          boxShadow: AppShadows.card(brightness),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return Stack(
-                children: [
-                  // Grid background and cells
-                  GridView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.zero,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 9,
-                      childAspectRatio: 1,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Stack(
+            children: [
+              GridView.builder(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 9,
+                  childAspectRatio: 1,
+                ),
+                itemCount: 81,
+                itemBuilder: (context, index) {
+                  return SudokuCellWidget(
+                    index: index,
+                    value: cellValues[index],
+                    isGiven: cellGiven[index],
+                    notes: cellNotes[index],
+                    isError: cellErrors[index],
+                    isSelected: selectedIndex == index,
+                    isPeer: peerIndices.contains(index),
+                    isSameNumber: sameNumberIndices.contains(index),
+                    isInvalid: invalidIndices.contains(index),
+                    isCompleted: completedIndices.contains(index),
+                    onTap: () => onCellTap(index),
+                  );
+                },
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _GridLinesPainter(
+                      thin: AppTheme.gridThinDivider(brightness),
+                      thick: AppTheme.gridThickDivider(brightness),
                     ),
-                    itemCount: 81,
-                    itemBuilder: (context, index) {
-                      return SudokuCellWidget(
-                        index: index,
-                        value: cellValues[index],
-                        isGiven: cellGiven[index],
-                        notes: cellNotes[index],
-                        isError: cellErrors[index],
-                        isSelected: selectedIndex == index,
-                        isPeer: peerIndices.contains(index),
-                        isSameNumber: sameNumberIndices.contains(index),
-                        isInvalid: invalidIndices.contains(index),
-                        isCompleted: completedIndices.contains(index),
-                        onTap: () => onCellTap(index),
-                      );
-                    },
                   ),
-                  // Grid lines overlay
-                  CustomPaint(
-                    size: Size.infinite,
-                    painter: _GridLinesPainter(brightness: brightness),
-                  ),
-                ],
-              );
-            },
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -96,65 +93,33 @@ class SudokuGrid extends StatelessWidget {
 }
 
 class _GridLinesPainter extends CustomPainter {
-  final Brightness brightness;
+  final Color thin;
+  final Color thick;
 
-  _GridLinesPainter({required this.brightness});
+  _GridLinesPainter({required this.thin, required this.thick});
 
   @override
   void paint(Canvas canvas, Size size) {
     final cellSize = size.width / 9;
     final thinPaint = Paint()
-      ..color = AppTheme.gridThinDivider(brightness)
-      ..strokeWidth = 1;
+      ..color = thin
+      ..strokeWidth = 1
+      ..isAntiAlias = true;
     final thickPaint = Paint()
-      ..color = AppTheme.gridThickDivider(brightness)
-      ..strokeWidth = 2.5;
+      ..color = thick
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
 
-    // Thin lines
     for (int i = 1; i < 9; i++) {
-      if (i % 3 != 0) {
-        canvas.drawLine(
-          Offset(i * cellSize, 0),
-          Offset(i * cellSize, size.height),
-          thinPaint,
-        );
-        canvas.drawLine(
-          Offset(0, i * cellSize),
-          Offset(size.width, i * cellSize),
-          thinPaint,
-        );
-      }
+      final paint = i % 3 == 0 ? thickPaint : thinPaint;
+      final d = i * cellSize;
+      canvas.drawLine(Offset(d, 0), Offset(d, size.height), paint);
+      canvas.drawLine(Offset(0, d), Offset(size.width, d), paint);
     }
-
-    // Thick lines (box separators)
-    for (int i = 3; i < 9; i += 3) {
-      canvas.drawLine(
-        Offset(i * cellSize, 0),
-        Offset(i * cellSize, size.height),
-        thickPaint,
-      );
-      canvas.drawLine(
-        Offset(0, i * cellSize),
-        Offset(size.width, i * cellSize),
-        thickPaint,
-      );
-    }
-
-    // Outer border
-    final borderPaint = Paint()
-      ..color = AppTheme.gridThickDivider(brightness)
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, 0, size.width, size.height),
-        const Radius.circular(16),
-      ),
-      borderPaint,
-    );
   }
 
   @override
   bool shouldRepaint(covariant _GridLinesPainter oldDelegate) =>
-      brightness != oldDelegate.brightness;
+      thin != oldDelegate.thin || thick != oldDelegate.thick;
 }

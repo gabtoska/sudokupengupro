@@ -5,77 +5,77 @@ import '../models/difficulty.dart';
 import '../providers/game_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/stats_provider.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/gradient_background.dart';
 import '../widgets/penguin_logo.dart';
+import '../widgets/pressable.dart';
 import 'game_screen.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
 
+const _difficultyColors = {
+  Difficulty.easy: AppColors.diffEasy,
+  Difficulty.medium: AppColors.diffMedium,
+  Difficulty.hard: AppColors.diffHard,
+  Difficulty.expert: AppColors.diffExpert,
+};
+
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
+
+  void _openGame(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const GameScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-    ref.watch(statsProvider); // Subscribe for rebuild on stats change
+    ref.watch(statsProvider); // rebuild when stats change
     final summary = ref.read(statsProvider.notifier).getSummary();
     final gameNotifier = ref.read(gameProvider.notifier);
     final storage = ref.read(storageServiceProvider);
+    final theme = Theme.of(context);
 
     final hasSavedGame = storage.loadCurrentGame() != null;
-    final today = DateTime.now();
-    final dateKey = today.toIso8601String().substring(0, 10);
+    final dateKey = DateTime.now().toIso8601String().substring(0, 10);
     final dailyDone = storage.isDailyCompleted(dateKey);
 
-    return Scaffold(
+    return GradientScaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.xl),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Sudoku Pengu Pro',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      settings.isDarkMode
-                          ? Icons.light_mode_outlined
-                          : Icons.dark_mode_outlined,
-                    ),
-                    onPressed: () =>
-                        ref.read(settingsProvider.notifier).toggleDarkMode(),
-                    tooltip: 'Toggle theme',
-                  ),
-                ],
+              _Header(
+                isDark: settings.isDarkMode,
+                onToggleTheme: () =>
+                    ref.read(settingsProvider.notifier).toggleDarkMode(),
               ),
-              const SizedBox(height: 16),
-              const PenguinLogo(size: 140, animated: true),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.lg),
+              const Center(child: PenguinLogo(size: 156, animated: true)),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 'Ready to solve?',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.6),
-                    ),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: AppTheme.textSecondary(theme.brightness),
+                ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               if (hasSavedGame) ...[
                 _ResumeCard(
                   onResume: () {
                     gameNotifier.loadSavedGame();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const GameScreen(),
-                      ),
-                    );
+                    _openGame(context);
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.sm),
               ],
               _DailyChallengeCard(
                 isCompleted: dailyDone,
@@ -83,73 +83,62 @@ class HomeScreen extends ConsumerWidget {
                     ? null
                     : () {
                         gameNotifier.newGame(Difficulty.easy, isDaily: true);
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const GameScreen(),
-                          ),
-                        );
+                        _openGame(context);
                       },
               ),
-              const SizedBox(height: 16),
-              Text(
-                'New Game',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+              const SizedBox(height: AppSpacing.xl),
+              _SectionLabel('New Game'),
+              const SizedBox(height: AppSpacing.sm),
+              ...Difficulty.values.map(
+                (d) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: _DifficultyCard(
+                    difficulty: d,
+                    bestTime: summary.bestTimes[d],
+                    onTap: () {
+                      gameNotifier.newGame(d);
+                      _openGame(context);
+                    },
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
-              ...Difficulty.values.map((d) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _DifficultyCard(
-                      difficulty: d,
-                      bestTime: summary.bestTimes[d],
-                      onTap: () {
-                        gameNotifier.newGame(d);
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const GameScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                  )),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.xs),
               Row(
                 children: [
                   Expanded(
                     child: _MenuButton(
-                      icon: Icons.bar_chart_outlined,
+                      icon: Icons.insights_rounded,
                       label: 'Stats',
                       onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const StatsScreen(),
-                        ),
+                        MaterialPageRoute(builder: (_) => const StatsScreen()),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: _MenuButton(
-                      icon: Icons.settings_outlined,
+                      icon: Icons.tune_rounded,
                       label: 'Settings',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => const SettingsScreen(),
-                        ),
+                            builder: (_) => const SettingsScreen()),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-              if (summary.totalGames > 0)
+              if (summary.totalGames > 0) ...[
+                const SizedBox(height: AppSpacing.xl),
                 Text(
-                  '${summary.totalGames} games played • ${summary.currentStreak} day streak',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
-                      ),
+                  '${summary.totalGames} games played  ·  '
+                  '${summary.currentStreak} day streak',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.textTertiary(theme.brightness),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              const SizedBox(height: 24),
+              ],
             ],
           ),
         ),
@@ -158,59 +147,170 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
+class _Header extends StatelessWidget {
+  final bool isDark;
+  final VoidCallback onToggleTheme;
+
+  const _Header({required this.isDark, required this.onToggleTheme});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Sudoku',
+                style: theme.textTheme.headlineLarge?.copyWith(height: 1.05),
+              ),
+              ShaderMask(
+                shaderCallback: (bounds) =>
+                    AppGradients.accent.createShader(bounds),
+                child: Text(
+                  'Pengu Pro',
+                  style: theme.textTheme.headlineLarge
+                      ?.copyWith(height: 1.05, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Pressable(
+          onTap: onToggleTheme,
+          pressedScale: 0.88,
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: AppTheme.surface(theme.brightness),
+              shape: BoxShape.circle,
+              border:
+                  Border.all(color: AppTheme.border(theme.brightness), width: 1),
+              boxShadow: AppShadows.soft(theme.brightness),
+            ),
+            child: AnimatedSwitcher(
+              duration: AppDurations.medium,
+              transitionBuilder: (child, anim) =>
+                  RotationTransition(turns: anim, child: child),
+              child: Icon(
+                isDark
+                    ? Icons.light_mode_rounded
+                    : Icons.dark_mode_rounded,
+                key: ValueKey(isDark),
+                size: 22,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, bottom: 2),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+    );
+  }
+}
+
+/// A colored, gradient-filled rounded icon tile used as card leading art.
+class _IconTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  const _IconTile({required this.icon, required this.color, this.size = 48});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: AppGradients.forColor(color),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        boxShadow: AppShadows.glow(color, opacity: 0.32),
+      ),
+      child: Icon(icon, color: Colors.white, size: size * 0.5),
+    );
+  }
+}
+
 class _ResumeCard extends StatelessWidget {
   final VoidCallback onResume;
-
   const _ResumeCard({required this.onResume});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onResume,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha:0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.play_arrow,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+    final theme = Theme.of(context);
+    return Pressable(
+      onTap: onResume,
+      pressedScale: 0.98,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          gradient: AppGradients.accent,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          boxShadow: AppShadows.glow(theme.colorScheme.primary, opacity: 0.4),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Continue Game',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+              child: const Icon(Icons.play_arrow_rounded,
+                  color: Colors.white, size: 28),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Continue Game',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
                     ),
-                    Text(
-                      'Pick up where you left off',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
-                          ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Pick up where you left off',
+                    style: TextStyle(
+                      color: Color(0xE6FFFFFF),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              Icon(
-                Icons.chevron_right,
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.4),
-              ),
-            ],
-          ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Colors.white),
+          ],
         ),
       ),
     );
@@ -221,70 +321,63 @@ class _DailyChallengeCard extends StatelessWidget {
   final bool isCompleted;
   final VoidCallback? onTap;
 
-  const _DailyChallengeCard({
-    required this.isCompleted,
-    this.onTap,
-  });
+  const _DailyChallengeCard({required this.isCompleted, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final today = DateTime.now();
-    final dateStr = DateFormat('MMMM d').format(today);
+    final theme = Theme.of(context);
+    final dateStr = DateFormat('MMMM d').format(DateTime.now());
+    final brightness = theme.brightness;
 
-    return Card(
-      color: isCompleted
-          ? Theme.of(context).colorScheme.surface
-          : Theme.of(context).colorScheme.primaryContainer,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: isCompleted
-                      ? Theme.of(context).colorScheme.onSurface.withValues(alpha:0.1)
-                      : Theme.of(context).colorScheme.primary.withValues(alpha:0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  isCompleted ? Icons.check_circle : Icons.calendar_today,
-                  color: isCompleted
-                      ? Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5)
-                      : Theme.of(context).colorScheme.primary,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Daily Challenge',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    Text(
-                      isCompleted ? 'Completed today!' : dateStr,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-              if (!isCompleted)
-                Icon(
-                  Icons.chevron_right,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.4),
-                ),
-            ],
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 0.98,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppTheme.surface(brightness),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(
+            color: isCompleted
+                ? AppTheme.border(brightness)
+                : AppColors.brandAmber.withValues(alpha: 0.4),
+            width: 1,
           ),
+          boxShadow: AppShadows.card(brightness),
+        ),
+        child: Row(
+          children: [
+            _IconTile(
+              icon: isCompleted
+                  ? Icons.check_circle_rounded
+                  : Icons.today_rounded,
+              color: isCompleted ? AppColors.brandMint : AppColors.brandAmber,
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Daily Challenge',
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isCompleted ? 'Completed today · nice!' : dateStr,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppTheme.textSecondary(brightness),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (!isCompleted)
+              Icon(Icons.chevron_right_rounded,
+                  color: AppTheme.textTertiary(brightness)),
+          ],
         ),
       ),
     );
@@ -304,78 +397,63 @@ class _DifficultyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = {
-      Difficulty.easy: const Color(0xFF5FC9A8),
-      Difficulty.medium: const Color(0xFF4A90E2),
-      Difficulty.hard: const Color(0xFFF5A623),
-      Difficulty.expert: const Color(0xFFE57373),
-    };
-    final color = colors[difficulty]!;
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final color = _difficultyColors[difficulty]!;
 
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha:0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.grid_on,
-                  color: color,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      difficulty.label,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 0.98,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.sm + 2),
+        decoration: BoxDecoration(
+          color: AppTheme.surface(brightness),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppTheme.border(brightness), width: 1),
+          boxShadow: AppShadows.soft(brightness),
+        ),
+        child: Row(
+          children: [
+            _IconTile(icon: Icons.grid_view_rounded, color: color, size: 46),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    difficulty.label,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    bestTime != null
+                        ? 'Best  ${_formatDuration(bestTime!)}'
+                        : '${difficulty.cellsToRemove} empty cells',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppTheme.textSecondary(brightness),
+                      fontWeight: FontWeight.w500,
                     ),
-                    if (bestTime != null)
-                      Text(
-                        'Best: ${_formatDuration(bestTime!)}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
-                            ),
-                      )
-                    else
-                      Text(
-                        '${difficulty.cellsToRemove} empty cells',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.5),
-                            ),
-                      ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              Icon(
-                Icons.chevron_right,
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha:0.4),
+            ),
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
               ),
-            ],
-          ),
+              child: Icon(Icons.arrow_forward_rounded, size: 16, color: color),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  String _formatDuration(Duration d) {
-    final m = d.inMinutes;
-    final s = d.inSeconds % 60;
-    return '${m}m ${s}s';
-  }
+  String _formatDuration(Duration d) => '${d.inMinutes}m ${d.inSeconds % 60}s';
 }
 
 class _MenuButton extends StatelessWidget {
@@ -391,24 +469,29 @@ class _MenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Column(
-            children: [
-              Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-              ),
-            ],
-          ),
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 0.96,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppTheme.surface(brightness),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppTheme.border(brightness), width: 1),
+          boxShadow: AppShadows.soft(brightness),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 26, color: theme.colorScheme.primary),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
         ),
       ),
     );

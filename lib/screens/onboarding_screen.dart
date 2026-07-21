@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/settings_provider.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/gradient_background.dart';
 import '../widgets/penguin_logo.dart';
 import 'home_screen.dart';
 
@@ -15,34 +19,38 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
-  final _pages = [
+  static const _pages = [
     _OnboardingPage(
-      icon: Icons.grid_on,
-      title: 'Welcome to Sudoku Pengu Pro!',
+      icon: Icons.grid_view_rounded,
+      color: AppColors.brandBlue,
+      title: 'Welcome to\nSudoku Pengu Pro',
       description:
           'A clean, modern Sudoku experience with a friendly penguin companion. '
           'Solve puzzles across four difficulty levels.',
     ),
     _OnboardingPage(
-      icon: Icons.edit,
+      icon: Icons.edit_rounded,
+      color: AppColors.brandMint,
       title: 'Notes & Hints',
       description:
-          'Toggle notes mode to pencil in candidate numbers. '
-          'Use hints when you\'re stuck — but use them wisely, they\'re limited!',
+          'Toggle notes mode to pencil in candidate numbers. Use hints when '
+          "you're stuck — but wisely, they're limited!",
     ),
     _OnboardingPage(
-      icon: Icons.calendar_today,
+      icon: Icons.today_rounded,
+      color: AppColors.brandAmber,
       title: 'Daily Challenge',
       description:
-          'Come back every day for a new daily challenge. '
-          'Build your streak and track your best times!',
+          'Come back every day for a fresh challenge. Build your streak and '
+          'chase your best times!',
     ),
     _OnboardingPage(
-      icon: Icons.celebration,
+      icon: Icons.celebration_rounded,
+      color: AppColors.brandViolet,
       title: 'Have Fun!',
       description:
           'Enjoy smooth animations, haptic feedback, and a friendly penguin '
-          'that celebrates with you on every win. Ready to play?',
+          'that celebrates every win with you. Ready to play?',
     ),
   ];
 
@@ -55,8 +63,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _nextPage() {
     if (_currentPage < _pages.length - 1) {
       _pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
+        duration: AppDurations.medium,
+        curve: AppCurves.emphasized,
       );
     } else {
       _finish();
@@ -72,69 +80,65 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final theme = Theme.of(context);
+    final isLast = _currentPage == _pages.length - 1;
+
+    return GradientScaffold(
       body: SafeArea(
         child: Column(
           children: [
             Align(
-              alignment: Alignment.topRight,
-              child: TextButton(
-                onPressed: _finish,
-                child: const Text('Skip'),
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: TextButton(
+                  onPressed: _finish,
+                  child: const Text('Skip'),
+                ),
               ),
             ),
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
                 itemCount: _pages.length,
-                onPageChanged: (page) => setState(() => _currentPage = page),
+                onPageChanged: (p) => setState(() => _currentPage = p),
                 itemBuilder: (context, index) {
                   final page = _pages[index];
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (index == 0)
-                          const PenguinLogo(size: 140, animated: true)
+                          const PenguinLogo(size: 168, animated: true)
                         else
                           Container(
-                            width: 120,
-                            height: 120,
+                            width: 128,
+                            height: 128,
                             decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withValues(alpha:0.1),
-                              shape: BoxShape.circle,
+                              gradient: AppGradients.forColor(page.color),
+                              borderRadius: BorderRadius.circular(AppRadius.xxl),
+                              boxShadow: AppShadows.glow(page.color),
                             ),
-                            child: Icon(
-                              page.icon,
-                              size: 56,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
+                            child: Icon(page.icon,
+                                size: 60, color: Colors.white),
                           ),
-                        const SizedBox(height: 32),
+                        const SizedBox(height: AppSpacing.xxl),
                         Text(
                           page.title,
-                          style:
-                              Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
                           textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineMedium
+                              ?.copyWith(height: 1.15),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.md),
                         Text(
                           page.description,
-                          style:
-                              Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha:0.6),
-                                    height: 1.5,
-                                  ),
                           textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: AppTheme.textSecondary(theme.brightness),
+                            height: 1.5,
+                          ),
                         ),
                       ],
                     ),
@@ -143,34 +147,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              padding: const EdgeInsets.fromLTRB(AppSpacing.xxl, AppSpacing.md,
+                  AppSpacing.xxl, AppSpacing.xl),
+              child: Column(
                 children: [
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(
                       _pages.length,
                       (i) => AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        margin: const EdgeInsets.only(right: 8),
-                        width: _currentPage == i ? 24 : 8,
+                        duration: AppDurations.medium,
+                        curve: AppCurves.smooth,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: _currentPage == i ? 26 : 8,
                         height: 8,
                         decoration: BoxDecoration(
                           color: _currentPage == i
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withValues(alpha:0.2),
+                              ? theme.colorScheme.primary
+                              : AppTheme.border(theme.brightness),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     ),
                   ),
-                  ElevatedButton(
-                    onPressed: _nextPage,
-                    child: Text(
-                      _currentPage == _pages.length - 1 ? 'Get Started' : 'Next',
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _nextPage,
+                      child: Text(isLast ? 'Get Started' : 'Next'),
                     ),
                   ),
                 ],
@@ -185,11 +190,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
 class _OnboardingPage {
   final IconData icon;
+  final Color color;
   final String title;
   final String description;
 
-  _OnboardingPage({
+  const _OnboardingPage({
     required this.icon,
+    required this.color,
     required this.title,
     required this.description,
   });

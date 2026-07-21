@@ -1,331 +1,275 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
+import 'app_tokens.dart';
 
+/// The app's custom design system. Built on Material 3 primitives but stripped
+/// of the default Material look: bundled Inter typeface, iOS-style page
+/// transitions, transparent chrome, 20px radii and soft, layered depth.
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get light => ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        colorScheme: const ColorScheme.light(
-          primary: AppColors.lightPrimary,
-          onPrimary: Colors.white,
-          primaryContainer: AppColors.lightPrimaryContainer,
-          onPrimaryContainer: AppColors.lightText,
-          secondary: AppColors.lightSecondary,
-          onSecondary: Colors.white,
-          surface: AppColors.lightSurface,
-          onSurface: AppColors.lightText,
-          error: AppColors.lightError,
-          onError: Colors.white,
-          errorContainer: AppColors.lightErrorContainer,
-          onErrorContainer: AppColors.lightError,
-        ),
-        scaffoldBackgroundColor: AppColors.lightBackground,
-        textTheme: GoogleFonts.poppinsTextTheme(ThemeData.light().textTheme).apply(
-          bodyColor: AppColors.lightText,
-          displayColor: AppColors.lightText,
-        ),
-        appBarTheme: AppBarTheme(
-          backgroundColor: AppColors.lightBackground,
-          foregroundColor: AppColors.lightText,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          centerTitle: true,
-          titleTextStyle: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: AppColors.lightText,
-          ),
-        ),
-        cardTheme: CardThemeData(
-          color: AppColors.lightCard,
-          elevation: 2,
-          shadowColor: const Color(0xFF2E3440).withValues(alpha:0.08),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          margin: EdgeInsets.zero,
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.lightPrimary,
-            foregroundColor: Colors.white,
-            elevation: 2,
-            shadowColor: AppColors.lightPrimary.withValues(alpha:0.3),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            textStyle: GoogleFonts.poppins(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.lightPrimary,
-            textStyle: GoogleFonts.poppins(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.lightPrimary,
-            side: BorderSide(color: AppColors.lightPrimary.withValues(alpha:0.4)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            textStyle: GoogleFonts.poppins(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        dividerTheme: DividerThemeData(
-          color: AppColors.lightDivider,
-          thickness: 1,
-          space: 1,
-        ),
-        sliderTheme: SliderThemeData(
-          activeTrackColor: AppColors.lightPrimary,
-          inactiveTrackColor: AppColors.lightPrimary.withValues(alpha:0.2),
-          thumbColor: AppColors.lightPrimary,
-          overlayColor: AppColors.lightPrimary.withValues(alpha:0.1),
-          trackHeight: 4,
-        ),
-        switchTheme: SwitchThemeData(
-          thumbColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return Colors.white;
-            }
-            return Colors.white;
-          }),
-          trackColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return AppColors.lightPrimary;
-            }
-            return AppColors.lightDivider;
-          }),
-        ),
-        listTileTheme: ListTileThemeData(
-          textColor: AppColors.lightText,
-          iconColor: AppColors.lightPrimary,
-          titleTextStyle: GoogleFonts.poppins(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: AppColors.lightText,
-          ),
-        ),
-        dialogTheme: DialogThemeData(
-          backgroundColor: AppColors.lightSurface,
-          elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          titleTextStyle: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: AppColors.lightText,
-          ),
-          contentTextStyle: GoogleFonts.poppins(
-            fontSize: 15,
-            color: AppColors.lightTextSecondary,
-          ),
-        ),
-        snackBarTheme: SnackBarThemeData(
-          backgroundColor: AppColors.lightText,
-          contentTextStyle: GoogleFonts.poppins(
-            color: Colors.white,
-            fontSize: 14,
-          ),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
+  static const String fontFamily = 'Inter';
+
+  static const _pageTransitions = PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+    },
+  );
+
+  static TextStyle _font(
+    double size,
+    FontWeight weight,
+    double spacing,
+    Color color,
+  ) =>
+      TextStyle(
+        fontFamily: fontFamily,
+        fontSize: size,
+        fontWeight: weight,
+        letterSpacing: spacing,
+        color: color,
       );
 
-  static ThemeData get dark => ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorScheme: const ColorScheme.dark(
-          primary: AppColors.darkPrimary,
-          onPrimary: AppColors.darkBackground,
-          primaryContainer: AppColors.darkPrimaryContainer,
-          onPrimaryContainer: AppColors.darkText,
-          secondary: AppColors.darkSecondary,
-          onSecondary: AppColors.darkBackground,
-          surface: AppColors.darkSurface,
-          onSurface: AppColors.darkText,
-          error: AppColors.darkError,
-          onError: AppColors.darkBackground,
-          errorContainer: AppColors.darkErrorContainer,
-          onErrorContainer: AppColors.darkError,
-        ),
-        scaffoldBackgroundColor: AppColors.darkBackground,
-        textTheme: GoogleFonts.poppinsTextTheme(ThemeData.dark().textTheme).apply(
-          bodyColor: AppColors.darkText,
-          displayColor: AppColors.darkText,
-        ),
-        appBarTheme: AppBarTheme(
-          backgroundColor: AppColors.darkBackground,
-          foregroundColor: AppColors.darkText,
+  /// Builds the text theme from Material's sizing defaults, swapping in Inter
+  /// and tuning weight + tracking. Using `apply` + `copyWith` preserves each
+  /// slot's font size (rebuilding the styles from scratch would drop it).
+  static TextTheme _textTheme(Brightness brightness) {
+    final base = (brightness == Brightness.light
+            ? ThemeData.light()
+            : ThemeData.dark())
+        .textTheme;
+    final color =
+        brightness == Brightness.light ? AppColors.lightText : AppColors.darkText;
+
+    final t = base.apply(
+      fontFamily: fontFamily,
+      bodyColor: color,
+      displayColor: color,
+    );
+
+    return t.copyWith(
+      displayLarge:
+          t.displayLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -1.0),
+      displayMedium:
+          t.displayMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.8),
+      displaySmall:
+          t.displaySmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.6),
+      headlineLarge:
+          t.headlineLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.6),
+      headlineMedium:
+          t.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.5),
+      headlineSmall:
+          t.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
+      titleLarge:
+          t.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3),
+      titleMedium:
+          t.titleMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.2),
+      titleSmall:
+          t.titleSmall?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.1),
+    );
+  }
+
+  static ThemeData _build(Brightness brightness) {
+    final isLight = brightness == Brightness.light;
+    final primary = isLight ? AppColors.lightPrimary : AppColors.darkPrimary;
+    final surface = isLight ? AppColors.lightSurface : AppColors.darkSurface;
+    final background =
+        isLight ? AppColors.lightBackground : AppColors.darkBackground;
+    final text = isLight ? AppColors.lightText : AppColors.darkText;
+    final textSecondary =
+        isLight ? AppColors.lightTextSecondary : AppColors.darkTextSecondary;
+    final error = isLight ? AppColors.lightError : AppColors.darkError;
+    final textTheme = _textTheme(brightness);
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      fontFamily: fontFamily,
+      scaffoldBackgroundColor: background,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: primary.withValues(alpha: 0.06),
+      pageTransitionsTheme: _pageTransitions,
+      textTheme: textTheme,
+      colorScheme: ColorScheme(
+        brightness: brightness,
+        primary: primary,
+        onPrimary: isLight ? Colors.white : AppColors.darkBackground,
+        primaryContainer: isLight
+            ? AppColors.lightPrimaryContainer
+            : AppColors.darkPrimaryContainer,
+        onPrimaryContainer: text,
+        secondary: isLight ? AppColors.lightSecondary : AppColors.darkSecondary,
+        onSecondary: isLight ? Colors.white : AppColors.darkBackground,
+        surface: surface,
+        onSurface: text,
+        surfaceContainerHighest:
+            isLight ? AppColors.lightSurfaceAlt : AppColors.darkSurfaceAlt,
+        onSurfaceVariant: textSecondary,
+        outline: isLight ? AppColors.lightBorder : AppColors.darkBorder,
+        outlineVariant: isLight ? AppColors.lightDivider : AppColors.darkDivider,
+        error: error,
+        onError: Colors.white,
+        errorContainer:
+            isLight ? AppColors.lightErrorContainer : AppColors.darkErrorContainer,
+        onErrorContainer: error,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: text,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        titleTextStyle: _font(18, FontWeight.w700, -0.3, text),
+      ),
+      cardTheme: CardThemeData(
+        color: surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: isLight ? Colors.white : AppColors.darkBackground,
           elevation: 0,
-          scrolledUnderElevation: 0,
-          centerTitle: true,
-          titleTextStyle: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: AppColors.darkText,
+          shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.brMd),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          textStyle: _font(16, FontWeight.w700, -0.2, Colors.white),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: primary,
+          textStyle: _font(15, FontWeight.w600, 0, primary),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: primary,
+          side: BorderSide(color: primary.withValues(alpha: 0.35)),
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.brMd),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          textStyle: _font(16, FontWeight.w700, 0, primary),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: isLight ? AppColors.lightDivider : AppColors.darkDivider,
+        thickness: 1,
+        space: 1,
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: primary,
+        inactiveTrackColor: primary.withValues(alpha: 0.15),
+        thumbColor: Colors.white,
+        overlayColor: primary.withValues(alpha: 0.12),
+        trackHeight: 6,
+        trackShape: const RoundedRectSliderTrackShape(),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.all(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return primary;
+          return isLight ? AppColors.lightBorder : AppColors.darkBorder;
+        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      listTileTheme: ListTileThemeData(
+        textColor: text,
+        iconColor: primary,
+        titleTextStyle: _font(16, FontWeight.w600, -0.2, text),
+        subtitleTextStyle: _font(13, FontWeight.w500, 0, textSecondary),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.brXl),
+        titleTextStyle: _font(19, FontWeight.w700, -0.3, text),
+        contentTextStyle: _font(15, FontWeight.w500, 0, textSecondary)
+            .copyWith(height: 1.4),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: isLight ? AppColors.lightText : AppColors.darkSurfaceAlt,
+        contentTextStyle: _font(14, FontWeight.w600, 0,
+            isLight ? Colors.white : AppColors.darkText),
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.brMd),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStateProperty.all(surface),
+          shape: WidgetStateProperty.all(
+            RoundedRectangleBorder(borderRadius: AppRadius.brMd),
           ),
         ),
-        cardTheme: CardThemeData(
-          color: AppColors.darkCard,
-          elevation: 2,
-          shadowColor: Colors.black.withValues(alpha:0.3),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          margin: EdgeInsets.zero,
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.darkPrimary,
-            foregroundColor: AppColors.darkBackground,
-            elevation: 2,
-            shadowColor: AppColors.darkPrimary.withValues(alpha:0.3),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            textStyle: GoogleFonts.poppins(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.darkPrimary,
-            textStyle: GoogleFonts.poppins(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.darkPrimary,
-            side: BorderSide(color: AppColors.darkPrimary.withValues(alpha:0.4)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            textStyle: GoogleFonts.poppins(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        dividerTheme: DividerThemeData(
-          color: AppColors.darkDivider,
-          thickness: 1,
-          space: 1,
-        ),
-        sliderTheme: SliderThemeData(
-          activeTrackColor: AppColors.darkPrimary,
-          inactiveTrackColor: AppColors.darkPrimary.withValues(alpha:0.2),
-          thumbColor: AppColors.darkPrimary,
-          overlayColor: AppColors.darkPrimary.withValues(alpha:0.1),
-          trackHeight: 4,
-        ),
-        switchTheme: SwitchThemeData(
-          thumbColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return AppColors.darkBackground;
-            }
-            return AppColors.darkBackground;
-          }),
-          trackColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return AppColors.darkPrimary;
-            }
-            return AppColors.darkDivider;
-          }),
-        ),
-        listTileTheme: ListTileThemeData(
-          textColor: AppColors.darkText,
-          iconColor: AppColors.darkPrimary,
-          titleTextStyle: GoogleFonts.poppins(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: AppColors.darkText,
-          ),
-        ),
-        dialogTheme: DialogThemeData(
-          backgroundColor: AppColors.darkSurface,
-          elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          titleTextStyle: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: AppColors.darkText,
-          ),
-          contentTextStyle: GoogleFonts.poppins(
-            fontSize: 15,
-            color: AppColors.darkTextSecondary,
-          ),
-        ),
-        snackBarTheme: SnackBarThemeData(
-          backgroundColor: AppColors.darkSurface,
-          contentTextStyle: GoogleFonts.poppins(
-            color: AppColors.darkText,
-            fontSize: 14,
-          ),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      );
+      ),
+    );
+  }
 
-  // Grid-specific colors based on brightness
-  static Color gridBackground(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightSurface : AppColors.darkSurface;
+  static ThemeData get light => _build(Brightness.light);
+  static ThemeData get dark => _build(Brightness.dark);
 
-  static Color gridThickDivider(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightText : AppColors.darkText;
+  // ── Brightness-based accessors used by grid & cell widgets ───────────────
+  static bool _isLight(Brightness b) => b == Brightness.light;
 
-  static Color gridThinDivider(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightDivider : AppColors.darkDivider;
+  static Color background(Brightness b) =>
+      _isLight(b) ? AppColors.lightBackground : AppColors.darkBackground;
 
-  static Color selectedCellColor(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightSelectedCell : AppColors.darkSelectedCell;
+  static Color surface(Brightness b) =>
+      _isLight(b) ? AppColors.lightSurface : AppColors.darkSurface;
 
-  static Color sameNumberCellColor(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightSameNumberCell : AppColors.darkSameNumberCell;
+  static Color surfaceAlt(Brightness b) =>
+      _isLight(b) ? AppColors.lightSurfaceAlt : AppColors.darkSurfaceAlt;
 
-  static Color peerCellColor(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightPeerCell : AppColors.darkPeerCell;
+  static Color border(Brightness b) =>
+      _isLight(b) ? AppColors.lightBorder : AppColors.darkBorder;
 
-  static Color errorCellColor(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightErrorContainer : AppColors.darkErrorContainer;
+  static Color textSecondary(Brightness b) =>
+      _isLight(b) ? AppColors.lightTextSecondary : AppColors.darkTextSecondary;
 
-  static Color givenNumberColor(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightGivenNumber : AppColors.darkGivenNumber;
+  static Color textTertiary(Brightness b) =>
+      _isLight(b) ? AppColors.lightTextTertiary : AppColors.darkTextTertiary;
 
-  static Color userNumberColor(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightUserNumber : AppColors.darkUserNumber;
+  static Color gridBackground(Brightness b) => surface(b);
 
-  static Color noteNumberColor(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightNoteNumber : AppColors.darkNoteNumber;
+  static Color gridThickDivider(Brightness b) =>
+      _isLight(b) ? AppColors.lightGridThick : AppColors.darkGridThick;
 
-  static Color errorNumberColor(Brightness brightness) =>
-      brightness == Brightness.light ? AppColors.lightError : AppColors.darkError;
+  static Color gridThinDivider(Brightness b) =>
+      _isLight(b) ? AppColors.lightGridThin : AppColors.darkGridThin;
+
+  static Color selectedCellColor(Brightness b) =>
+      _isLight(b) ? AppColors.lightSelectedCell : AppColors.darkSelectedCell;
+
+  static Color sameNumberCellColor(Brightness b) =>
+      _isLight(b) ? AppColors.lightSameNumberCell : AppColors.darkSameNumberCell;
+
+  static Color peerCellColor(Brightness b) =>
+      _isLight(b) ? AppColors.lightPeerCell : AppColors.darkPeerCell;
+
+  static Color errorCellColor(Brightness b) =>
+      _isLight(b) ? AppColors.lightErrorContainer : AppColors.darkErrorContainer;
+
+  static Color givenNumberColor(Brightness b) =>
+      _isLight(b) ? AppColors.lightGivenNumber : AppColors.darkGivenNumber;
+
+  static Color userNumberColor(Brightness b) =>
+      _isLight(b) ? AppColors.lightUserNumber : AppColors.darkUserNumber;
+
+  static Color noteNumberColor(Brightness b) =>
+      _isLight(b) ? AppColors.lightNoteNumber : AppColors.darkNoteNumber;
+
+  static Color errorNumberColor(Brightness b) =>
+      _isLight(b) ? AppColors.lightError : AppColors.darkError;
+
+  static Color successColor(Brightness b) =>
+      _isLight(b) ? AppColors.lightSuccess : AppColors.darkSuccess;
 }
