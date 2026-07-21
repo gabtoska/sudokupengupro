@@ -1,0 +1,25 @@
+# Normalize all text files to LF in the repository and on checkout.
+# This matches the line endings the Flutter tool generates, so auto-generated
+# files (plugin registrants, etc.) stop showing up as modified on Windows.
+* text=auto eol=lf
+
+# Windows-only scripts must stay CRLF.
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets — never apply line-ending or text conversion.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.jar binary
+*.keystore binary
