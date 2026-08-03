@@ -82,9 +82,16 @@ class AppColors {
   static const Color darkNoteNumber = Color(0xFF7E869A);
 
   // ── Penguin mascot ───────────────────────────────────────────────────────
-  static const Color penguinBody = Color(0xFF2A2F3C);
+  static const Color penguinBody = Color(0xFF2E3446);
+  static const Color penguinBodyDark = Color(0xFF1E2331);
+  static const Color penguinBodyLight = Color(0xFF454D66);
   static const Color penguinBelly = Color(0xFFFFFFFF);
-  static const Color penguinBeak = Color(0xFFF5A524);
+  static const Color penguinBellyShade = Color(0xFFEDF1FA);
+  static const Color penguinBeak = Color(0xFFFFB43C);
+  static const Color penguinBeakDark = Color(0xFFE08A12);
   static const Color penguinFeet = Color(0xFFF5A524);
+  static const Color penguinCheek = Color(0xFFFF8FA3);
+  static const Color penguinScarf = Color(0xFFFF7A85);
+  static const Color penguinScarfDark = Color(0xFFD9505F);
   static const Color penguinAccent = brandBlue;
 }

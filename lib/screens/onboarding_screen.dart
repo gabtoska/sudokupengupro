@@ -104,43 +104,46 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 onPageChanged: (p) => setState(() => _currentPage = p),
                 itemBuilder: (context, index) {
                   final page = _pages[index];
-                  return Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (index == 0)
-                          const PenguinLogo(size: 168, animated: true)
-                        else
-                          Container(
-                            width: 128,
-                            height: 128,
-                            decoration: BoxDecoration(
-                              gradient: AppGradients.forColor(page.color),
-                              borderRadius: BorderRadius.circular(AppRadius.xxl),
-                              boxShadow: AppShadows.glow(page.color),
+                  return Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xxl, vertical: AppSpacing.md),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (index == 0)
+                            const PenguinLogo(size: 168, animated: true)
+                          else
+                            Container(
+                              width: 128,
+                              height: 128,
+                              decoration: BoxDecoration(
+                                gradient: AppGradients.forColor(page.color),
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.xxl),
+                                boxShadow: AppShadows.glow(page.color),
+                              ),
+                              child: Icon(page.icon,
+                                  size: 60, color: Colors.white),
                             ),
-                            child: Icon(page.icon,
-                                size: 60, color: Colors.white),
+                          const SizedBox(height: AppSpacing.xxl),
+                          Text(
+                            page.title,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.headlineMedium
+                                ?.copyWith(height: 1.15),
                           ),
-                        const SizedBox(height: AppSpacing.xxl),
-                        Text(
-                          page.title,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineMedium
-                              ?.copyWith(height: 1.15),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          page.description,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: AppTheme.textSecondary(theme.brightness),
-                            height: 1.5,
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            page.description,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: AppTheme.textSecondary(theme.brightness),
+                              height: 1.5,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 },

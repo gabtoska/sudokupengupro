@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/game_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/audio_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/action_buttons.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/gradient_background.dart';
 import '../widgets/number_pad.dart';
+import '../widgets/penguin_face.dart';
 import '../widgets/pressable.dart';
 import '../widgets/sudoku_grid.dart';
 import 'win_screen.dart';
@@ -29,6 +31,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   void initState() {
     super.initState();
     _startTimer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final audio = ref.read(audioServiceProvider);
+      if (audio.musicEnabled) {
+        audio.playBackgroundMusic();
+      }
+    });
   }
 
   void _startTimer() {
@@ -128,6 +136,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         body: SafeArea(
           child: ConfettiOverlay(
             celebrate: gameState.completedRowColsBoxes.isNotEmpty,
+            trigger: gameState.moveCount,
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.lg),
@@ -138,6 +147,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                     mistakeLimit: settings.mistakeLimit,
                     moveCount: gameState.moveCount,
                     hintsRemaining: gameState.hintsRemaining,
+                    mood: _getPenguinMood(gameState),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   SudokuGrid(
@@ -263,6 +273,22 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final s = (d.inSeconds % 60).toString().padLeft(2, '0');
     return '$m:$s';
   }
+
+  PenguinMood _getPenguinMood(GameState gameState) {
+    if (gameState.status == GameStatus.lost) {
+      return PenguinMood.crying;
+    }
+    if (gameState.mistakes > 0 && gameState.moveCount > 0) {
+      final lastMoveWasMistake = gameState.mistakes > 0;
+      if (lastMoveWasMistake && gameState.completedRowColsBoxes.isEmpty) {
+        return PenguinMood.sad;
+      }
+    }
+    if (gameState.completedRowColsBoxes.isNotEmpty) {
+      return PenguinMood.happy;
+    }
+    return PenguinMood.neutral;
+  }
 }
 
 class _StatusBar extends StatelessWidget {
@@ -270,12 +296,14 @@ class _StatusBar extends StatelessWidget {
   final int mistakeLimit;
   final int moveCount;
   final int hintsRemaining;
+  final PenguinMood mood;
 
   const _StatusBar({
     required this.mistakes,
     required this.mistakeLimit,
     required this.moveCount,
     required this.hintsRemaining,
+    required this.mood,
   });
 
   @override
@@ -283,6 +311,8 @@ class _StatusBar extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
+        PenguinFace(mood: mood, size: 64),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: _StatChip(
             icon: Icons.favorite_rounded,
