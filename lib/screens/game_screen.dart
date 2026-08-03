@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/game_provider.dart';
@@ -24,13 +25,31 @@ class GameScreen extends ConsumerStatefulWidget {
 
 class _GameScreenState extends ConsumerState<GameScreen> {
   Timer? _timer;
+  Timer? _motivationalTimer;
+  Timer? _messageTimer;
   Duration _elapsed = Duration.zero;
   bool _navigatedToWin = false;
+  String? _penguinMessage;
+  int _lastMoveCount = 0;
+  int _lastMistakes = 0;
+  int _lastHints = 0;
+  final _random = Random();
 
   @override
   void initState() {
     super.initState();
     _startTimer();
+    _startMotivationalTimer();
+    // Penguin reactions are driven by provider changes. didUpdateWidget never
+    // fires for these (the parent doesn't rebuild GameScreen), so the message
+    // detection never ran at all.
+    final initial = ref.read(gameProvider);
+    _lastMistakes = initial.mistakes;
+    _lastHints = initial.hintsUsed;
+    _lastMoveCount = initial.moveCount;
+    ref.listenManual(gameProvider, (previous, next) {
+      if (mounted) _checkGameStateChanges(next);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final audio = ref.read(audioServiceProvider);
       if (audio.musicEnabled) {
@@ -53,11 +72,25 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     });
   }
 
+  void _startMotivationalTimer() {
+    _motivationalTimer?.cancel();
+    _motivationalTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      if (!mounted) return;
+      final gameState = ref.read(gameProvider);
+      if (gameState.status == GameStatus.playing) {
+        _showMessage(_getMotivationalMessage());
+      }
+    });
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
+    _motivationalTimer?.cancel();
+    _messageTimer?.cancel();
     super.dispose();
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +181,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                     moveCount: gameState.moveCount,
                     hintsRemaining: gameState.hintsRemaining,
                     mood: _getPenguinMood(gameState),
+                    message: _penguinMessage,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   SudokuGrid(
@@ -169,8 +203,14 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                   if (gameState.status == GameStatus.lost)
                     _GameOverBanner(
                       onNewGame: () {
-                        _navigatedToWin = false;
-                        _elapsed = Duration.zero;
+                        setState(() {
+                          _navigatedToWin = false;
+                          _elapsed = Duration.zero;
+                          _penguinMessage = null;
+                          _lastMoveCount = 0;
+                          _lastMistakes = 0;
+                          _lastHints = 0;
+                        });
                         ref
                             .read(gameProvider.notifier)
                             .newGame(puzzle.difficulty);
@@ -274,15 +314,101 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     return '$m:$s';
   }
 
+  void _checkGameStateChanges(GameState gameState) {
+    bool shouldUpdate = false;
+    String? newMessage;
+
+    // Detect mistake
+    if (gameState.mistakes > _lastMistakes) {
+      newMessage = _getMistakeMessage();
+      _lastMistakes = gameState.mistakes;
+      shouldUpdate = true;
+    }
+    // Detect hint used
+    else if (gameState.hintsUsed > _lastHints) {
+      newMessage = _getHintMessage();
+      _lastHints = gameState.hintsUsed;
+      shouldUpdate = true;
+    }
+    // Detect completion
+    else if (gameState.completedRowColsBoxes.isNotEmpty && gameState.moveCount > _lastMoveCount) {
+      newMessage = _getCompletionMessage();
+      shouldUpdate = true;
+    }
+    
+    _lastMoveCount = gameState.moveCount;
+
+    if (shouldUpdate && mounted) {
+      _showMessage(newMessage);
+    }
+  }
+
+  /// Shows a message for a few seconds, then clears it.
+  /// Clears first so repeating the same string still re-triggers the bubble
+  /// animation (PenguinFace only reacts when the message value changes).
+  void _showMessage(String? message) {
+    _messageTimer?.cancel();
+    if (_penguinMessage != null) {
+      setState(() => _penguinMessage = null);
+    }
+    setState(() => _penguinMessage = message);
+    if (message == null) return;
+    _messageTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _penguinMessage = null);
+    });
+  }
+
+  String _getMotivationalMessage() {
+    final messages = [
+      'You can do it!',
+      'I believe in you!',
+      'Keep going!',
+      'You\'re doing great!',
+      'Almost there!',
+      'Stay focused!',
+      'You got this!',
+    ];
+    return messages[_random.nextInt(messages.length)];
+  }
+
+  String _getMistakeMessage() {
+    final messages = [
+      'Oops!',
+      'Hehe 😅',
+      'Try again!',
+      'No worries!',
+      'It happens!',
+    ];
+    return messages[_random.nextInt(messages.length)];
+  }
+
+  String _getHintMessage() {
+    final messages = [
+      'Here\'s a hint!',
+      'Here you go!',
+      'This might help!',
+      'Let me help!',
+    ];
+    return messages[_random.nextInt(messages.length)];
+  }
+
+  String _getCompletionMessage() {
+    final messages = [
+      'Nice!',
+      'Great job!',
+      'Awesome!',
+      'Well done!',
+      'Perfect!',
+    ];
+    return messages[_random.nextInt(messages.length)];
+  }
+
   PenguinMood _getPenguinMood(GameState gameState) {
     if (gameState.status == GameStatus.lost) {
       return PenguinMood.crying;
     }
-    if (gameState.mistakes > 0 && gameState.moveCount > 0) {
-      final lastMoveWasMistake = gameState.mistakes > 0;
-      if (lastMoveWasMistake && gameState.completedRowColsBoxes.isEmpty) {
-        return PenguinMood.sad;
-      }
+    if (gameState.mistakes > _lastMistakes) {
+      return PenguinMood.sad;
     }
     if (gameState.completedRowColsBoxes.isNotEmpty) {
       return PenguinMood.happy;
@@ -297,6 +423,7 @@ class _StatusBar extends StatelessWidget {
   final int moveCount;
   final int hintsRemaining;
   final PenguinMood mood;
+  final String? message;
 
   const _StatusBar({
     required this.mistakes,
@@ -304,14 +431,18 @@ class _StatusBar extends StatelessWidget {
     required this.moveCount,
     required this.hintsRemaining,
     required this.mood,
+    this.message,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // The penguin's bubble floats in the Overlay, so the chips always keep
+    // their place whether or not it is talking.
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        PenguinFace(mood: mood, size: 64),
+        PenguinFace(mood: mood, message: message, size: 64),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: _StatChip(

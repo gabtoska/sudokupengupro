@@ -147,7 +147,7 @@ class _SudokuCellWidgetState extends State<SudokuCellWidget>
             style: TextStyle(
               fontSize: 23,
               height: 1,
-              fontWeight: widget.isGiven ? FontWeight.w700 : FontWeight.w600,
+              fontWeight: widget.isGiven ? FontWeight.w500 : FontWeight.w400,
               letterSpacing: -0.5,
               color: textColor,
             ),
@@ -171,7 +171,7 @@ class _SudokuCellWidgetState extends State<SudokuCellWidget>
                 hasNote ? '$noteNum' : '',
                 style: TextStyle(
                   fontSize: 9.5,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                   color: noteColor,
                 ),
               ),

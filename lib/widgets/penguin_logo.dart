@@ -184,34 +184,27 @@ void paintPenguin(
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2 * s
       ..strokeCap = StrokeCap.round;
-    for (final dx in const [-13.0, 13.0]) {
+    for (final dx in const [-11.0, 11.0]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-            box(50 + dx, 87, 22, 12), Radius.circular(6 * s)),
+            box(50 + dx, 90, 20, 10), Radius.circular(5 * s)),
         feetPaint,
       );
-      for (final tx in const [-4.5, 4.5]) {
+      for (final tx in const [-4.0, 4.0]) {
         canvas.drawLine(
-          p(50 + dx + tx, 86),
-          p(50 + dx + tx, 92),
+          p(50 + dx + tx, 89),
+          p(50 + dx + tx, 94),
           toePaint,
         );
       }
     }
 
-    // ── Hair tuft (drawn behind the head) ──────────────────────────────────
-    final darkPaint = Paint()..color = AppColors.penguinBodyDark;
-    final tuft = Path()
-      ..moveTo(p(45.5, 17).dx, p(45.5, 17).dy)
-      ..quadraticBezierTo(p(44, 6).dx, p(44, 6).dy, p(51, 9).dx, p(51, 9).dy)
-      ..quadraticBezierTo(p(57, 5).dx, p(57, 5).dy, p(55.5, 18).dx, p(55.5, 18).dy)
-      ..close();
-    canvas.drawPath(tuft, darkPaint);
-
-    // ── Body + head as one soft blob ───────────────────────────────────────
+    // ── Body + head as one tall egg ────────────────────────────────────────
+    // Narrower and taller than the old chibi blob, matching an upright
+    // standing penguin.
     final bodyPath = Path()
-      ..addOval(box(50, 62, 58, 56))
-      ..addOval(box(50, 37, 54, 52));
+      ..addOval(box(50, 63, 48, 62))
+      ..addOval(box(50, 33, 43, 42));
     canvas.drawPath(
       bodyPath,
       Paint()
@@ -230,10 +223,10 @@ void paintPenguin(
     // ── Flippers (raised when celebrating) ─────────────────────────────────
     final flipperPaint = Paint()..color = AppColors.penguinBodyLight;
     for (final dir in const [-1.0, 1.0]) {
-      final start = p(50 + dir * 20, happy ? 52 : 46);
-      final outer = happy ? p(50 + dir * 48, 51) : p(50 + dir * 37, 62);
-      final tip = happy ? p(50 + dir * 40, 26) : p(50 + dir * 29, 80);
-      final inner = happy ? p(50 + dir * 22, 38) : p(50 + dir * 20, 70);
+      final start = p(50 + dir * 18, happy ? 52 : 46);
+      final outer = happy ? p(50 + dir * 44, 50) : p(50 + dir * 32, 62);
+      final tip = happy ? p(50 + dir * 37, 24) : p(50 + dir * 26, 82);
+      final inner = happy ? p(50 + dir * 20, 38) : p(50 + dir * 18, 72);
       canvas.drawPath(
         Path()
           ..moveTo(start.dx, start.dy)
@@ -246,9 +239,9 @@ void paintPenguin(
 
     // ── White front (belly + face mask merge into one shape) ───────────────
     final frontPath = Path()
-      ..addOval(box(50, 66, 42, 46))
-      ..addOval(box(41, 40, 30, 34))
-      ..addOval(box(59, 40, 30, 34));
+      ..addOval(box(50, 66, 36, 44))
+      ..addOval(box(42, 37, 26, 30))
+      ..addOval(box(58, 37, 26, 30));
     canvas.drawPath(
       frontPath,
       Paint()
@@ -261,102 +254,111 @@ void paintPenguin(
 
     // ── Head sheen ─────────────────────────────────────────────────────────
     canvas.drawOval(
-      box(35, 21, 18, 10),
-      Paint()..color = Colors.white.withValues(alpha: 0.14),
+      box(38, 28, 14, 8),
+      Paint()..color = Colors.white.withValues(alpha: 0.12),
     );
 
     // ── Rosy cheeks ────────────────────────────────────────────────────────
     final cheekPaint = Paint()
       ..color = AppColors.penguinCheek.withValues(alpha: happy ? 0.55 : 0.34)
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.5 * s);
-    for (final dx in const [-17.5, 17.5]) {
-      canvas.drawOval(box(50 + dx, 49, 11, 7.5), cheekPaint);
+    for (final dx in const [-15.0, 15.0]) {
+      canvas.drawOval(box(50 + dx, 44, 9, 6), cheekPaint);
     }
 
-    // ── Eyes ───────────────────────────────────────────────────────────────
+    // ── Eyes (small and beady, like the reference) ─────────────────────────
     final openness = (1 - blink).clamp(0.0, 1.0);
-    for (final dx in const [-9.0, 9.0]) {
+    for (final dx in const [-8.0, 8.0]) {
       final cx = 50 + dx;
       if (openness < 0.12) {
         canvas.drawArc(
-          box(cx, 38, 13, 9),
+          box(cx, 36, 8, 6),
           3.6,
           1.9,
           false,
           Paint()
             ..color = AppColors.penguinBodyDark
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2 * s
+            ..strokeWidth = 1.8 * s
             ..strokeCap = StrokeCap.round,
         );
         continue;
       }
       canvas.drawOval(
-        box(cx, 38, 15, 16 * openness),
+        box(cx, 36, 9, 9.5 * openness),
         Paint()..color = AppColors.penguinBodyDark,
       );
       canvas.drawOval(
-        box(cx - 2.4, 34.6 + 3.4 * (1 - openness), 5.6, 5.6 * openness),
+        box(cx - 1.5, 34 + 2 * (1 - openness), 3.2, 3.2 * openness),
         Paint()..color = Colors.white.withValues(alpha: 0.95),
-      );
-      canvas.drawOval(
-        box(cx + 2.6, 41 - 3 * (1 - openness), 2.6, 2.6 * openness),
-        Paint()..color = Colors.white.withValues(alpha: 0.7),
       );
     }
 
-    // ── Beak ───────────────────────────────────────────────────────────────
+    // ── Beak (small orange triangle) ───────────────────────────────────────
     final beak = Path()
-      ..moveTo(p(43.6, 49.5).dx, p(43.6, 49.5).dy)
+      ..moveTo(p(45.5, 42.5).dx, p(45.5, 42.5).dy)
+      ..lineTo(p(54.5, 42.5).dx, p(54.5, 42.5).dy)
       ..quadraticBezierTo(
-          p(50, 47.4).dx, p(50, 47.4).dy, p(56.4, 49.5).dx, p(56.4, 49.5).dy)
+          p(52.4, 49.6).dx, p(52.4, 49.6).dy, p(50, 50.2).dx, p(50, 50.2).dy)
       ..quadraticBezierTo(
-          p(53.6, 56.4).dx, p(53.6, 56.4).dy, p(50, 56.8).dx, p(50, 56.8).dy)
-      ..quadraticBezierTo(
-          p(46.4, 56.4).dx, p(46.4, 56.4).dy, p(43.6, 49.5).dx, p(43.6, 49.5).dy)
+          p(47.6, 49.6).dx, p(47.6, 49.6).dy, p(45.5, 42.5).dx, p(45.5, 42.5).dy)
       ..close();
     canvas.drawPath(beak, Paint()..color = AppColors.penguinBeak);
+    // Shaded underside gives the beak a little dimension.
     canvas.drawPath(
       Path()
-        ..moveTo(p(45.4, 52.6).dx, p(45.4, 52.6).dy)
+        ..moveTo(p(47.4, 46.6).dx, p(47.4, 46.6).dy)
         ..quadraticBezierTo(
-            p(50, 54.4).dx, p(50, 54.4).dy, p(54.6, 52.6).dx, p(54.6, 52.6).dy)
+            p(50, 47.8).dx, p(50, 47.8).dy, p(52.6, 46.6).dx, p(52.6, 46.6).dy)
         ..quadraticBezierTo(
-            p(53.4, 56.4).dx, p(53.4, 56.4).dy, p(50, 56.8).dx, p(50, 56.8).dy)
-        ..quadraticBezierTo(p(46.6, 56.4).dx, p(46.6, 56.4).dy,
-            p(45.4, 52.6).dx, p(45.4, 52.6).dy)
+            p(51.8, 49.5).dx, p(51.8, 49.5).dy, p(50, 50.2).dx, p(50, 50.2).dy)
+        ..quadraticBezierTo(p(48.2, 49.5).dx, p(48.2, 49.5).dy, p(47.4, 46.6).dx,
+            p(47.4, 46.6).dy)
         ..close(),
-      Paint()..color = AppColors.penguinBeakDark.withValues(alpha: 0.55),
+      Paint()..color = AppColors.penguinBeakDark.withValues(alpha: 0.5),
     );
 
-    // ── Cozy scarf ─────────────────────────────────────────────────────────
-    canvas.save();
-    canvas.translate(p(70, 73).dx, p(70, 73).dy);
-    canvas.rotate(0.32);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: 9.5 * s, height: 19 * s),
-        Radius.circular(4.5 * s),
-      ),
-      Paint()..color = AppColors.penguinScarfDark,
+    // ── Knit beanie with pom-pom ───────────────────────────────────────────
+    // Sits on the crown of the head (head centre 33, half-height 21).
+    final brim = box(50, 19.5, 46, 9);
+    // Crown: a dome tucked behind the brim.
+    canvas.drawPath(
+      Path()
+        ..moveTo(p(28.5, 20).dx, p(28.5, 20).dy)
+        ..quadraticBezierTo(p(31, 5).dx, p(31, 5).dy, p(50, 6).dx, p(50, 6).dy)
+        ..quadraticBezierTo(p(69, 5).dx, p(69, 5).dy, p(71.5, 20).dx, p(71.5, 20).dy)
+        ..close(),
+      Paint()..color = AppColors.penguinHat,
     );
-    canvas.restore();
-
+    // Vertical knit ribbing across the crown.
+    final ribPaint = Paint()
+      ..color = AppColors.penguinHatDark.withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3 * s
+      ..strokeCap = StrokeCap.round;
+    for (final rx in const [37.0, 43.5, 50.0, 56.5, 63.0]) {
+      canvas.drawLine(p(rx, 9.5), p(rx, 16), ribPaint);
+    }
+    // Folded brim.
     canvas.drawRRect(
-      RRect.fromRectAndRadius(box(50, 63.5, 47, 9), Radius.circular(4.5 * s)),
-      Paint()..color = AppColors.penguinScarf,
+      RRect.fromRectAndRadius(brim, Radius.circular(4.5 * s)),
+      Paint()..color = AppColors.penguinHatLight,
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(box(50, 61.6, 41, 2.2), Radius.circular(1.1 * s)),
-      Paint()..color = Colors.white.withValues(alpha: 0.3),
+      RRect.fromRectAndRadius(box(50, 22.5, 46, 3), Radius.circular(1.5 * s)),
+      Paint()..color = AppColors.penguinHatDark.withValues(alpha: 0.35),
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(box(50, 66.4, 41, 1.9), Radius.circular(1 * s)),
-      Paint()..color = AppColors.penguinScarfDark.withValues(alpha: 0.4),
+    // Pom-pom, overlapping the crown so it reads as attached. Coloured rather
+    // than white so it stays visible on the light medallion backdrop.
+    canvas.drawCircle(
+      p(50, 5),
+      7.5 * s,
+      Paint()..color = AppColors.penguinPompom,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(box(68, 64.5, 11, 11), Radius.circular(5 * s)),
-      Paint()..color = AppColors.penguinScarf,
+    canvas.drawCircle(
+      p(52.4, 7),
+      3.4 * s,
+      Paint()..color = AppColors.penguinPompomShade.withValues(alpha: 0.75),
     );
   }
 }

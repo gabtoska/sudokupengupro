@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Premium color palette for Sudoku Pengu Pro.
+/// Premium color palette for Sudoku Pingu Pro.
 ///
 /// Two carefully tuned sets — a soft, airy light theme and a deep, near-black
 /// dark theme — plus a shared set of brand and semantic accents. Values are
@@ -93,5 +93,10 @@ class AppColors {
   static const Color penguinCheek = Color(0xFFFF8FA3);
   static const Color penguinScarf = Color(0xFFFF7A85);
   static const Color penguinScarfDark = Color(0xFFD9505F);
+  static const Color penguinHat = Color(0xFF3E7A6E);
+  static const Color penguinHatDark = Color(0xFF2E6058);
+  static const Color penguinHatLight = Color(0xFF4F9184);
+  static const Color penguinPompom = Color(0xFFE84C4C);
+  static const Color penguinPompomShade = Color(0xFFC13636);
   static const Color penguinAccent = brandBlue;
 }

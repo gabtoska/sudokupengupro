@@ -31,10 +31,9 @@ class SettingsScreen extends ConsumerWidget {
         title: const Text('Settings'),
       ),
       body: SafeArea(
-        top: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.xxl),
+              AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.xxl),
           children: [
             const _SectionHeader('Appearance'),
             const SizedBox(height: AppSpacing.sm),
@@ -164,7 +163,7 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xl),
             Center(
               child: Text(
-                'Sudoku Pengu Pro · v1.0.0',
+                'Sudoku Pingu Pro · v1.0.0',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: AppTheme.textTertiary(theme.brightness),
                   fontWeight: FontWeight.w600,

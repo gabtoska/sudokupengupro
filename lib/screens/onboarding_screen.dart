@@ -23,7 +23,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _OnboardingPage(
       icon: Icons.grid_view_rounded,
       color: AppColors.brandBlue,
-      title: 'Welcome to\nSudoku Pengu Pro',
+      title: 'Welcome to\nSudoku Pingu Pro',
       description:
           'A clean, modern Sudoku experience with a friendly penguin companion. '
           'Solve puzzles across four difficulty levels.',
