@@ -172,7 +172,7 @@ class _Header extends StatelessWidget {
                 shaderCallback: (bounds) =>
                     AppGradients.accent.createShader(bounds),
                 child: Text(
-                  'Pingu Pro',
+                  'Pengu Pro',
                   style: theme.textTheme.headlineLarge
                       ?.copyWith(height: 1.05, color: Colors.white),
                 ),

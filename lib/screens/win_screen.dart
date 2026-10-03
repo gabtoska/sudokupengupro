@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import '../models/difficulty.dart';
 import '../theme/app_colors.dart';
@@ -30,15 +28,6 @@ class WinScreen extends StatefulWidget {
   State<WinScreen> createState() => _WinScreenState();
 }
 
-const _penguinMessages = [
-  'Waddle you do next, champ?',
-  'Ice-cold logic. You\'re a natural!',
-  'The penguin council is impressed.',
-  'You slid through that one like a pro!',
-  'Fish tacos all around — you earned it!',
-  'Cooler than the other side of the pillow.',
-];
-
 class _WinScreenState extends State<WinScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
@@ -54,13 +43,9 @@ class _WinScreenState extends State<WinScreen>
     end: 0,
   ).animate(CurvedAnimation(parent: _controller, curve: AppCurves.smooth));
 
-  late final String _penguinMessage;
-
   @override
   void initState() {
     super.initState();
-    _penguinMessage =
-        _penguinMessages[Random().nextInt(_penguinMessages.length)];
     _controller.forward();
   }
 
@@ -128,8 +113,6 @@ class _WinScreenState extends State<WinScreen>
                           color: AppTheme.textSecondary(theme.brightness),
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-                      _PenguinBubble(message: _penguinMessage),
                       const SizedBox(height: AppSpacing.xl),
                       _StatRow(
                         icon: Icons.timer_outlined,
@@ -208,36 +191,6 @@ class _WinScreenState extends State<WinScreen>
   }
 
   String _formatDuration(Duration d) => '${d.inMinutes}m ${d.inSeconds % 60}s';
-}
-
-class _PenguinBubble extends StatelessWidget {
-  final String message;
-
-  const _PenguinBubble({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final brightness = theme.brightness;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppTheme.surface(brightness),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppTheme.border(brightness), width: 1),
-        boxShadow: AppShadows.soft(brightness),
-      ),
-      child: Text(
-        message,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontStyle: FontStyle.italic,
-          fontWeight: FontWeight.w600,
-        ),
-        textAlign: TextAlign.center,
-      ),
-    );
-  }
 }
 
 class _StatRow extends StatelessWidget {

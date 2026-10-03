@@ -1,11 +1,11 @@
 {
-    "name": "Sudoku Pingu Pro",
-    "short_name": "Pingu Sudoku",
+    "name": "sudokupengupro",
+    "short_name": "sudokupengupro",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#4C7DF0",
-    "theme_color": "#4C7DF0",
-    "description": "A cosy, premium Sudoku game hosted by a very cute penguin.",
+    "background_color": "#0175C2",
+    "theme_color": "#0175C2",
+    "description": "A new Flutter project.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

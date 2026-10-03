@@ -36,19 +36,19 @@ Future<void> main() async {
         storageServiceProvider.overrideWithValue(storage),
         audioServiceProvider.overrideWithValue(audio),
       ],
-      child: const SudokuPinguApp(),
+      child: const SudokuPenguApp(),
     ),
   );
 }
 
-class SudokuPinguApp extends ConsumerStatefulWidget {
-  const SudokuPinguApp({super.key});
+class SudokuPenguApp extends ConsumerStatefulWidget {
+  const SudokuPenguApp({super.key});
 
   @override
-  ConsumerState<SudokuPinguApp> createState() => _SudokuPinguAppState();
+  ConsumerState<SudokuPenguApp> createState() => _SudokuPenguAppState();
 }
 
-class _SudokuPinguAppState extends ConsumerState<SudokuPinguApp> {
+class _SudokuPenguAppState extends ConsumerState<SudokuPenguApp> {
   @override
   void initState() {
     super.initState();
@@ -65,7 +65,7 @@ class _SudokuPinguAppState extends ConsumerState<SudokuPinguApp> {
         ref.watch(settingsProvider.select((s) => s.hasCompletedOnboarding));
 
     return MaterialApp(
-      title: 'Sudoku Pingu Pro',
+      title: 'Sudoku Pengu Pro',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

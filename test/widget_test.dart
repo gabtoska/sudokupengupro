@@ -1,4 +1,4 @@
-// Smoke test for Sudoku Pingu Pro.
+// Smoke test for Sudoku Pengu Pro.
 //
 // Verifies that the app's providers wire up correctly and a redesigned screen
 // renders. We use the Statistics screen's empty state because it has no

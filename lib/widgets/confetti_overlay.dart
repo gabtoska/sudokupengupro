@@ -3,13 +3,11 @@ import 'package:flutter/material.dart';
 
 class ConfettiOverlay extends StatefulWidget {
   final bool celebrate;
-  final int trigger;
   final Widget child;
 
   const ConfettiOverlay({
     super.key,
     required this.celebrate,
-    this.trigger = 0,
     required this.child,
   });
 
@@ -29,8 +27,7 @@ class _ConfettiOverlayState extends State<ConfettiOverlay> {
   @override
   void didUpdateWidget(ConfettiOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.celebrate &&
-        (!oldWidget.celebrate || oldWidget.trigger != widget.trigger)) {
+    if (widget.celebrate && !oldWidget.celebrate) {
       _controller.play();
     }
   }
