@@ -11,6 +11,7 @@ Five selectable CC0 background tracks are bundled with the app:
 Their authors, source pages, and license details are recorded in `LICENSES.md`.
 The player paths are defined by `MusicTrack` in `lib/models/app_settings.dart`.
 
+
 ## Optional sound effects still needed
 
 - `tap.mp3` - soft number-entry tap
