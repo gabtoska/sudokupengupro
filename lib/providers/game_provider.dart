@@ -62,7 +62,9 @@ class GameState {
   }) {
     return GameState(
       puzzle: puzzle ?? this.puzzle,
-      selectedIndex: clearSelection ? null : (selectedIndex ?? this.selectedIndex),
+      selectedIndex: clearSelection
+          ? null
+          : (selectedIndex ?? this.selectedIndex),
       notesMode: notesMode ?? this.notesMode,
       mistakes: mistakes ?? this.mistakes,
       moveCount: moveCount ?? this.moveCount,
@@ -71,7 +73,8 @@ class GameState {
       elapsedTime: elapsedTime ?? this.elapsedTime,
       status: status ?? this.status,
       invalidCellIndices: invalidCellIndices ?? this.invalidCellIndices,
-      completedRowColsBoxes: completedRowColsBoxes ?? this.completedRowColsBoxes,
+      completedRowColsBoxes:
+          completedRowColsBoxes ?? this.completedRowColsBoxes,
       undoStack: undoStack ?? this.undoStack,
       redoStack: redoStack ?? this.redoStack,
     );
@@ -123,20 +126,14 @@ class GameNotifier extends Notifier<GameState> {
 
     final hints = difficulty.maxHints;
 
-    state = GameState(
-      puzzle: puzzle,
-      hintsRemaining: hints,
-    );
+    state = GameState(puzzle: puzzle, hintsRemaining: hints);
 
     _saveGame();
   }
 
   void resumeGame(SudokuPuzzle puzzle) {
     final difficulty = puzzle.difficulty;
-    state = GameState(
-      puzzle: puzzle,
-      hintsRemaining: difficulty.maxHints,
-    );
+    state = GameState(puzzle: puzzle, hintsRemaining: difficulty.maxHints);
   }
 
   void selectCell(int index) {
@@ -426,6 +423,7 @@ class GameNotifier extends Notifier<GameState> {
   }
 
   void useHint() {
+    if (state.status != GameStatus.playing) return;
     if (state.hintsRemaining <= 0) return;
     if (state.selectedIndex == null) return;
 
@@ -436,16 +434,14 @@ class GameNotifier extends Notifier<GameState> {
     final row = index ~/ 9;
     final col = index % 9;
     final correctValue = state.puzzle.solution[row][col];
+    if (cell.value == correctValue) return;
 
     final previousValue = cell.userValue;
     final previousNotes = Set<int>.from(cell.notes);
 
     final newCells = List<SudokuCell>.from(state.puzzle.cells);
-    newCells[index] = SudokuCell(
-      row: row,
-      col: col,
-      givenValue: correctValue,
-      userValue: null,
+    newCells[index] = cell.copyWith(
+      userValue: correctValue,
       notes: {},
       isError: false,
     );
@@ -517,7 +513,10 @@ class GameNotifier extends Notifier<GameState> {
     ref.read(statsProvider.notifier).addGameStats(stats);
 
     if (state.puzzle.isDailyChallenge && state.puzzle.dailyDate != null) {
-      final dateKey = state.puzzle.dailyDate!.toIso8601String().substring(0, 10);
+      final dateKey = state.puzzle.dailyDate!.toIso8601String().substring(
+        0,
+        10,
+      );
       _storage.setDailyCompleted(dateKey, true);
       _storage.setLastDailyDate(dateKey);
     }
@@ -539,5 +538,6 @@ class GameNotifier extends Notifier<GameState> {
   }
 }
 
-final gameProvider =
-    NotifierProvider<GameNotifier, GameState>(GameNotifier.new);
+final gameProvider = NotifierProvider<GameNotifier, GameState>(
+  GameNotifier.new,
+);

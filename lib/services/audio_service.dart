@@ -1,6 +1,8 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/app_settings.dart';
+
 class AudioService {
   final AudioPlayer _sfxPlayer = AudioPlayer();
   final AudioPlayer _musicPlayer = AudioPlayer();
@@ -9,11 +11,13 @@ class AudioService {
   bool _musicEnabled = false;
   double _soundVolume = 0.7;
   double _musicVolume = 0.4;
+  MusicTrack _musicTrack = MusicTrack.chillLoop;
 
   bool get soundEnabled => _soundEnabled;
   bool get musicEnabled => _musicEnabled;
   double get soundVolume => _soundVolume;
   double get musicVolume => _musicVolume;
+  MusicTrack get musicTrack => _musicTrack;
 
   Future<void> init() async {
     await _sfxPlayer.setPlayerMode(PlayerMode.lowLatency);
@@ -24,28 +28,30 @@ class AudioService {
     await _sfxPlayer.setVolume(_soundVolume);
   }
 
-  void updateSettings({
+  Future<void> updateSettings({
     bool? soundEnabled,
     bool? musicEnabled,
     double? soundVolume,
     double? musicVolume,
-  }) {
+    MusicTrack? musicTrack,
+  }) async {
     if (soundEnabled != null) _soundEnabled = soundEnabled;
-    if (musicEnabled != null) {
-      _musicEnabled = musicEnabled;
-      if (musicEnabled) {
-        playBackgroundMusic();
-      } else {
-        stopBackgroundMusic();
-      }
-    }
+    if (musicEnabled != null) _musicEnabled = musicEnabled;
+    final trackChanged = musicTrack != null && musicTrack != _musicTrack;
+    if (musicTrack != null) _musicTrack = musicTrack;
     if (soundVolume != null) {
       _soundVolume = soundVolume;
-      _sfxPlayer.setVolume(soundVolume);
+      await _sfxPlayer.setVolume(soundVolume);
     }
     if (musicVolume != null) {
       _musicVolume = musicVolume;
-      _musicPlayer.setVolume(musicVolume);
+      await _musicPlayer.setVolume(musicVolume);
+    }
+
+    if (musicEnabled == false) {
+      await stopBackgroundMusic();
+    } else if (_musicEnabled && (musicEnabled == true || trackChanged)) {
+      await playBackgroundMusic();
     }
   }
 
@@ -93,7 +99,7 @@ class AudioService {
     if (!_musicEnabled) return;
     try {
       await _musicPlayer.stop();
-      await _musicPlayer.play(AssetSource('audio/background_loop.mp3'));
+      await _musicPlayer.play(AssetSource(_musicTrack.assetPath));
     } catch (e) {
       debugPrint('AudioService: background music failed: $e');
     }

@@ -6,7 +6,9 @@ import '../services/haptics_service.dart';
 import '../services/storage_service.dart';
 
 final storageServiceProvider = Provider<StorageService>((ref) {
-  throw UnimplementedError('StorageService must be overridden in ProviderScope');
+  throw UnimplementedError(
+    'StorageService must be overridden in ProviderScope',
+  );
 });
 
 final audioServiceProvider = Provider<AudioService>((ref) {
@@ -43,13 +45,13 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   Future<void> toggleSound() async {
     state = state.copyWith(soundEnabled: !state.soundEnabled);
-    _audio.updateSettings(soundEnabled: state.soundEnabled);
+    await _audio.updateSettings(soundEnabled: state.soundEnabled);
     await _persist();
   }
 
   Future<void> toggleMusic() async {
     state = state.copyWith(musicEnabled: !state.musicEnabled);
-    _audio.updateSettings(musicEnabled: state.musicEnabled);
+    await _audio.updateSettings(musicEnabled: state.musicEnabled);
     await _persist();
   }
 
@@ -61,13 +63,19 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   Future<void> setSoundVolume(double volume) async {
     state = state.copyWith(soundVolume: volume);
-    _audio.updateSettings(soundVolume: volume);
+    await _audio.updateSettings(soundVolume: volume);
     await _persist();
   }
 
   Future<void> setMusicVolume(double volume) async {
     state = state.copyWith(musicVolume: volume);
-    _audio.updateSettings(musicVolume: volume);
+    await _audio.updateSettings(musicVolume: volume);
+    await _persist();
+  }
+
+  Future<void> setMusicTrack(MusicTrack track) async {
+    state = state.copyWith(musicTrack: track);
+    await _audio.updateSettings(musicTrack: track);
     await _persist();
   }
 
@@ -107,15 +115,17 @@ class SettingsNotifier extends Notifier<AppSettings> {
   }
 
   Future<void> applyAudioSettings() async {
-    _audio.updateSettings(
+    await _audio.updateSettings(
       soundEnabled: state.soundEnabled,
       musicEnabled: state.musicEnabled,
       soundVolume: state.soundVolume,
       musicVolume: state.musicVolume,
+      musicTrack: state.musicTrack,
     );
     _haptics.setEnabled(state.hapticsEnabled);
   }
 }
 
-final settingsProvider =
-    NotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
+final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);

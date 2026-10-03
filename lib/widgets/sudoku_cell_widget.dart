@@ -41,30 +41,44 @@ class SudokuCellWidget extends StatefulWidget {
 
 class _SudokuCellWidgetState extends State<SudokuCellWidget>
     with TickerProviderStateMixin {
-  late final AnimationController _popController = AnimationController(
-    duration: AppDurations.cellPop,
-    vsync: this,
-    value: 1,
-  );
+  late final AnimationController _popController;
   late final Animation<double> _popScale = Tween<double>(
     begin: 0.4,
     end: 1.0,
   ).animate(CurvedAnimation(parent: _popController, curve: AppCurves.spring));
 
-  late final AnimationController _pulseController = AnimationController(
-    duration: AppDurations.slow,
-    vsync: this,
-  );
+  late final AnimationController _pulseController;
   late final Animation<double> _pulseScale = TweenSequence<double>([
     TweenSequenceItem(
-        tween: Tween(begin: 1.0, end: 1.16)
-            .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 40),
+      tween: Tween(
+        begin: 1.0,
+        end: 1.16,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 40,
+    ),
     TweenSequenceItem(
-        tween: Tween(begin: 1.16, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
-        weight: 60),
+      tween: Tween(
+        begin: 1.16,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeIn)),
+      weight: 60,
+    ),
   ]).animate(_pulseController);
+
+  @override
+  void initState() {
+    super.initState();
+    // Empty cells also need their controllers ready before they are disposed.
+    _popController = AnimationController(
+      duration: AppDurations.cellPop,
+      vsync: this,
+      value: 1,
+    );
+    _pulseController = AnimationController(
+      duration: AppDurations.slow,
+      vsync: this,
+    );
+  }
 
   @override
   void didUpdateWidget(SudokuCellWidget oldWidget) {
