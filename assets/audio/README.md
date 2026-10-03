@@ -1,26 +1,22 @@
 # Sudoku Pengu Pro - Audio Assets
 
-Place the following royalty-free audio files in this directory:
+Five selectable CC0 background tracks are bundled with the app:
 
-## Required Files
+- `chill_loopable.mp3`
+- `calm_loop.mp3`
+- `overworld.mp3`
+- `magic_puzzle.mp3`
+- `exploration.mp3`
 
-1. **tap.mp3** — Soft, short click/tap sound (~50ms) for number entry
-2. **success.mp3** — Gentle chime (~300ms) when a row/column/box is completed
-3. **error.mp3** — Soft, muted error tone (~200ms) for invalid entries (not harsh)
-4. **win.mp3** — Celebratory success fanfare (~2s) when the puzzle is solved
-5. **background_loop.mp3** — Calm lo-fi ambient loop (~30-60s, seamless loop) for background music
+Their authors, source pages, and license details are recorded in `LICENSES.md`.
+The player paths are defined by `MusicTrack` in `lib/models/app_settings.dart`.
 
-## Sourcing
+## Optional sound effects still needed
 
-- **Freesound.org** — Search for "soft click", "chime", "error tone", "celebration", "lo-fi loop"
-- **Pixabay Music** — Royalty-free background loops
-- **Generate with Tone.js / Web Audio API** — Create simple tones programmatically
+- `tap.mp3` - soft number-entry tap
+- `success.mp3` - gentle row, column, or box completion chime
+- `error.mp3` - muted invalid-entry tone
+- `win.mp3` - short celebration
 
-## Format
-
-- MP3 format, 128kbps or higher
-- Mono or stereo
-- Normalized volume (avoid clipping)
-
-Until real audio files are added, the app will gracefully handle missing files
-(AudioService catches exceptions and logs to debug console).
+`AudioService` catches missing sound-effect files so they do not prevent the app
+from running.

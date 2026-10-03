@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sudokupengupro/models/difficulty.dart';
+import 'package:sudokupengupro/models/app_settings.dart';
 import 'package:sudokupengupro/models/sudoku_cell.dart';
 import 'package:sudokupengupro/models/sudoku_puzzle.dart';
 import 'package:sudokupengupro/providers/game_provider.dart';
 import 'package:sudokupengupro/providers/settings_provider.dart';
 import 'package:sudokupengupro/screens/game_screen.dart';
+import 'package:sudokupengupro/screens/settings_screen.dart';
 import 'package:sudokupengupro/services/audio_service.dart';
 import 'package:sudokupengupro/services/haptics_service.dart';
 import 'package:sudokupengupro/services/storage_service.dart';
@@ -19,6 +22,15 @@ import 'package:sudokupengupro/widgets/penguin_logo.dart';
 import 'package:sudokupengupro/widgets/sudoku_grid.dart';
 
 class _SilentAudio implements AudioService {
+  @override
+  Future<void> updateSettings({
+    bool? soundEnabled,
+    bool? musicEnabled,
+    double? soundVolume,
+    double? musicVolume,
+    MusicTrack? musicTrack,
+  }) async {}
+
   @override
   Future<void> playTap() async {}
   @override
@@ -258,6 +270,46 @@ void main() {
     container.read(gameProvider.notifier).useHint();
     expect(container.read(gameProvider).hintsRemaining, 3);
     expect(container.read(gameProvider).puzzle.cells[1].value, isNull);
+  });
+
+  test('Every selectable background track is bundled', () async {
+    for (final track in MusicTrack.values) {
+      final data = await rootBundle.load('assets/${track.assetPath}');
+      expect(data.lengthInBytes, greaterThan(100000), reason: track.title);
+    }
+  });
+
+  test('Selected music track survives settings serialization', () {
+    const settings = AppSettings(musicTrack: MusicTrack.magicPuzzle);
+    final restored = AppSettings.fromJson(settings.toJson());
+    expect(restored.musicTrack, MusicTrack.magicPuzzle);
+    expect(
+      AppSettings.fromJson(<String, dynamic>{}).musicTrack,
+      MusicTrack.chillLoop,
+    );
+  });
+
+  testWidgets('User can choose a background track in Settings', (tester) async {
+    final container = await _container();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(theme: AppTheme.light, home: const SettingsScreen()),
+      ),
+    );
+
+    expect(find.text('Chill Loop'), findsOneWidget);
+    await tester.tap(find.text('Chill Loop'));
+    await tester.pumpAndSettle();
+    for (final track in MusicTrack.values) {
+      expect(find.text(track.title), findsWidgets);
+    }
+
+    await tester.tap(find.text('Calm Loop'));
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).musicTrack, MusicTrack.calmLoop);
+    expect(find.text('Calm Loop'), findsOneWidget);
   });
 
   testWidgets('Completed rows highlight their cells and Pengu celebrates', (
