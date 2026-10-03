@@ -38,7 +38,9 @@ class ActionButtons extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs, vertical: AppSpacing.sm),
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: AppTheme.surface(brightness),
         borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -47,7 +49,7 @@ class ActionButtons extends StatelessWidget {
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
+        children: <Widget>[
           _ActionButton(
             icon: Icons.undo_rounded,
             label: 'Undo',
@@ -67,9 +69,7 @@ class ActionButtons extends StatelessWidget {
             onTap: onErase,
           ),
           _ActionButton(
-            icon: notesMode
-                ? Icons.edit_rounded
-                : Icons.edit_outlined,
+            icon: notesMode ? Icons.edit_rounded : Icons.edit_outlined,
             label: 'Notes',
             enabled: true,
             active: notesMode,
@@ -79,10 +79,10 @@ class ActionButtons extends StatelessWidget {
             icon: Icons.lightbulb_outline_rounded,
             label: 'Hint',
             badge: '$hintsRemaining',
-            enabled: hintsRemaining > 0 && hasSelection,
+            enabled: true,
             onTap: onHint,
           ),
-        ],
+        ].map((button) => Expanded(child: button)).toList(),
       ),
     );
   }
@@ -115,8 +115,8 @@ class _ActionButton extends StatelessWidget {
     final Color iconColor = !enabled
         ? disabledColor
         : active
-            ? Colors.white
-            : theme.colorScheme.onSurface;
+        ? Colors.white
+        : theme.colorScheme.onSurface;
 
     return Semantics(
       label: badge != null ? '$label, $badge remaining' : label,
@@ -138,9 +138,7 @@ class _ActionButton extends StatelessWidget {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: active
-                        ? accent
-                        : AppTheme.surfaceAlt(brightness),
+                    color: active ? accent : AppTheme.surfaceAlt(brightness),
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     border: Border.all(
                       color: active
@@ -158,8 +156,10 @@ class _ActionButton extends StatelessWidget {
                     top: -4,
                     child: Container(
                       padding: const EdgeInsets.all(4),
-                      constraints:
-                          const BoxConstraints(minWidth: 18, minHeight: 18),
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
                       decoration: BoxDecoration(
                         color: enabled ? AppColors.brandAmber : disabledColor,
                         shape: BoxShape.circle,
@@ -185,6 +185,7 @@ class _ActionButton extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               label,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,

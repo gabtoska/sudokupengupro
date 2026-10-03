@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
+enum PenguinExpression { neutral, happy, sad, thinking }
+
 class PenguinLogo extends StatelessWidget {
   final double size;
   final bool animated;
-  final bool happy;
+  final PenguinExpression expression;
 
   /// Draws a luminous medallion behind the mascot on light and dark themes.
   final bool backdrop;
@@ -14,25 +16,28 @@ class PenguinLogo extends StatelessWidget {
     super.key,
     this.size = 120,
     this.animated = false,
-    this.happy = false,
+    this.expression = PenguinExpression.neutral,
     this.backdrop = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final penguin = animated
-        ? _AnimatedPenguin(size: size * 0.72, happy: happy)
+    final drawingSize = size * (backdrop ? 0.72 : 1.0);
+    final penguin = animated && !MediaQuery.disableAnimationsOf(context)
+        ? _AnimatedPenguin(size: drawingSize, expression: expression)
         : SizedBox(
-            width: size * 0.72,
-            height: size * 0.72,
-            child: CustomPaint(painter: _PenguinPainter(happy: happy)),
+            width: drawingSize,
+            height: drawingSize,
+            child: CustomPaint(
+              painter: _PenguinPainter(expression: expression),
+            ),
           );
 
     if (!backdrop) {
       return SizedBox(
         width: size,
         height: size,
-        child: Center(child: penguin),
+        child: Center(child: RepaintBoundary(child: penguin)),
       );
     }
 
@@ -61,16 +66,16 @@ class PenguinLogo extends StatelessWidget {
           ),
         ],
       ),
-      child: penguin,
+      child: RepaintBoundary(child: penguin),
     );
   }
 }
 
 class _AnimatedPenguin extends StatefulWidget {
   final double size;
-  final bool happy;
+  final PenguinExpression expression;
 
-  const _AnimatedPenguin({required this.size, required this.happy});
+  const _AnimatedPenguin({required this.size, required this.expression});
 
   @override
   State<_AnimatedPenguin> createState() => _AnimatedPenguinState();
@@ -113,16 +118,22 @@ class _AnimatedPenguinState extends State<_AnimatedPenguin>
       animation: Listenable.merge([_bob, _blinkController]),
       builder: (context, _) {
         final bob = _bob.value;
+        final bobAmount = widget.expression == PenguinExpression.sad
+            ? 0.015
+            : 0.04;
+        final tiltAmount = widget.expression == PenguinExpression.sad
+            ? 0.025
+            : 0.07;
         return Transform.translate(
-          offset: Offset(0, -widget.size * 0.04 * bob),
+          offset: Offset(0, -widget.size * bobAmount * bob),
           child: Transform.rotate(
-            angle: (bob - 0.5) * 0.07,
+            angle: (bob - 0.5) * tiltAmount,
             child: SizedBox(
               width: widget.size,
               height: widget.size,
               child: CustomPaint(
                 painter: _PenguinPainter(
-                  happy: widget.happy,
+                  expression: widget.expression,
                   blink: _blinkAmount(_blinkController.value),
                   lift: bob,
                 ),
@@ -136,30 +147,42 @@ class _AnimatedPenguinState extends State<_AnimatedPenguin>
 }
 
 class _PenguinPainter extends CustomPainter {
-  final bool happy;
+  final PenguinExpression expression;
   final double blink;
   final double lift;
 
-  _PenguinPainter({this.happy = false, this.blink = 0, this.lift = 0.5});
+  _PenguinPainter({
+    this.expression = PenguinExpression.neutral,
+    this.blink = 0,
+    this.lift = 0.5,
+  });
 
   @override
-  void paint(Canvas canvas, Size size) =>
-      paintPenguin(canvas, size, happy: happy, blink: blink, lift: lift);
+  void paint(Canvas canvas, Size size) => paintPenguin(
+    canvas,
+    size,
+    expression: expression,
+    blink: blink,
+    lift: lift,
+  );
 
   @override
   bool shouldRepaint(covariant _PenguinPainter old) =>
-      happy != old.happy || blink != old.blink || lift != old.lift;
+      expression != old.expression || blink != old.blink || lift != old.lift;
 }
 
 /// Paints the chibi mascot on a virtual 100x100 canvas so it stays crisp.
 void paintPenguin(
   Canvas canvas,
   Size size, {
-  bool happy = false,
+  PenguinExpression expression = PenguinExpression.neutral,
   double blink = 0,
   double lift = 0.5,
   bool shadow = true,
 }) {
+  final happy = expression == PenguinExpression.happy;
+  final sad = expression == PenguinExpression.sad;
+  final thinking = expression == PenguinExpression.thinking;
   final s = size.width / 100;
   Offset p(double x, double y) => Offset(x * s, y * s);
   Rect box(double cx, double cy, double w, double h) =>
@@ -222,13 +245,32 @@ void paintPenguin(
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
   );
 
-  // Low flippers give the resting pose a bashful stance.
+  // The silhouette joins in with the expression: celebratory, droopy or calm.
   final flipperPaint = Paint()..color = AppColors.penguinBodyLight;
   for (final dir in const [-1.0, 1.0]) {
-    final start = p(50 + dir * 20, happy ? 52 : 46);
-    final outer = happy ? p(50 + dir * 48, 51) : p(50 + dir * 37, 62);
-    final tip = happy ? p(50 + dir * 40, 26) : p(50 + dir * 29, 80);
-    final inner = happy ? p(50 + dir * 22, 38) : p(50 + dir * 20, 70);
+    final start = p(
+      50 + dir * 20,
+      happy
+          ? 52
+          : sad
+          ? 49
+          : 46,
+    );
+    final outer = happy
+        ? p(50 + dir * 48, 51)
+        : sad
+        ? p(50 + dir * 34, 70)
+        : p(50 + dir * 37, 62);
+    final tip = happy
+        ? p(50 + dir * 40, 26)
+        : sad
+        ? p(50 + dir * 22, 84)
+        : p(50 + dir * 29, 80);
+    final inner = happy
+        ? p(50 + dir * 22, 38)
+        : sad
+        ? p(50 + dir * 17, 72)
+        : p(50 + dir * 20, 70);
     canvas.drawPath(
       Path()
         ..moveTo(start.dx, start.dy)
@@ -261,16 +303,41 @@ void paintPenguin(
 
   // Blush makes the neutral expression read as shy instead of sad.
   final cheekPaint = Paint()
-    ..color = AppColors.penguinCheek.withValues(alpha: happy ? 0.55 : 0.34)
+    ..color = AppColors.penguinCheek.withValues(
+      alpha: happy
+          ? 0.62
+          : sad
+          ? 0.2
+          : 0.34,
+    )
     ..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.5 * s);
   for (final dx in const [-17.5, 17.5]) {
     canvas.drawOval(box(50 + dx, 49, 11, 7.5), cheekPaint);
   }
 
-  // Oversized glossy eyes close briefly during the blink loop.
+  // Each message state gets a distinct face, rather than only a pose change.
   final openness = (1 - blink).clamp(0.0, 1.0);
   for (final dx in const [-9.0, 9.0]) {
     final cx = 50 + dx;
+    if (happy && openness >= 0.12) {
+      final eye = Path()
+        ..moveTo(p(cx - 6, 40).dx, p(cx - 6, 40).dy)
+        ..quadraticBezierTo(
+          p(cx, 33).dx,
+          p(cx, 33).dy,
+          p(cx + 6, 40).dx,
+          p(cx + 6, 40).dy,
+        );
+      canvas.drawPath(
+        eye,
+        Paint()
+          ..color = AppColors.penguinBodyDark
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.8 * s
+          ..strokeCap = StrokeCap.round,
+      );
+      continue;
+    }
     if (openness < 0.12) {
       canvas.drawArc(
         box(cx, 38, 13, 9),
@@ -286,11 +353,16 @@ void paintPenguin(
       continue;
     }
     canvas.drawOval(
-      box(cx, 38, 15, 16 * openness),
+      box(cx, sad ? 40 : 38, 15, (sad ? 17 : 16) * openness),
       Paint()..color = AppColors.penguinBodyDark,
     );
     canvas.drawOval(
-      box(cx - 2.4, 34.6 + 3.4 * (1 - openness), 5.6, 5.6 * openness),
+      box(
+        cx - 2.4,
+        (sad ? 36.5 : 34.6) + 3.4 * (1 - openness),
+        5.6,
+        5.6 * openness,
+      ),
       Paint()..color = Colors.white.withValues(alpha: 0.95),
     );
     canvas.drawOval(
@@ -299,52 +371,86 @@ void paintPenguin(
     );
   }
 
+  final browPaint = Paint()
+    ..color = AppColors.penguinBodyDark
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.1 * s
+    ..strokeCap = StrokeCap.round;
+  if (sad) {
+    canvas.drawLine(p(34, 32), p(45, 29), browPaint);
+    canvas.drawLine(p(55, 29), p(66, 32), browPaint);
+
+    // One glossy tear keeps the sad face gentle rather than angry.
+    final tear = Path()
+      ..moveTo(p(68, 43).dx, p(68, 43).dy)
+      ..quadraticBezierTo(
+        p(73, 49).dx,
+        p(73, 49).dy,
+        p(68, 52).dx,
+        p(68, 52).dy,
+      )
+      ..quadraticBezierTo(
+        p(63, 49).dx,
+        p(63, 49).dy,
+        p(68, 43).dx,
+        p(68, 43).dy,
+      )
+      ..close();
+    canvas.drawPath(tear, Paint()..color = const Color(0xFF75C9FF));
+    canvas.drawCircle(p(66.8, 47.2), 1.1 * s, Paint()..color = Colors.white);
+  } else if (thinking) {
+    canvas.drawLine(p(34, 30), p(45, 32), browPaint);
+    canvas.drawLine(p(55, 31), p(66, 29), browPaint);
+  }
+
   final beak = Path()
-    ..moveTo(p(43.6, 49.5).dx, p(43.6, 49.5).dy)
+    ..moveTo(
+      p(sad ? 45 : 43.6, sad ? 51 : 49.5).dx,
+      p(sad ? 45 : 43.6, sad ? 51 : 49.5).dy,
+    )
     ..quadraticBezierTo(
       p(50, 47.4).dx,
       p(50, 47.4).dy,
-      p(56.4, 49.5).dx,
-      p(56.4, 49.5).dy,
+      p(sad ? 55 : 56.4, sad ? 51 : 49.5).dx,
+      p(sad ? 55 : 56.4, sad ? 51 : 49.5).dy,
     )
     ..quadraticBezierTo(
-      p(53.6, 56.4).dx,
-      p(53.6, 56.4).dy,
-      p(50, 56.8).dx,
-      p(50, 56.8).dy,
+      p(sad ? 53 : 53.6, sad ? 55 : 56.4).dx,
+      p(sad ? 53 : 53.6, sad ? 55 : 56.4).dy,
+      p(50, sad ? 55.2 : 56.8).dx,
+      p(50, sad ? 55.2 : 56.8).dy,
     )
     ..quadraticBezierTo(
-      p(46.4, 56.4).dx,
-      p(46.4, 56.4).dy,
-      p(43.6, 49.5).dx,
-      p(43.6, 49.5).dy,
+      p(sad ? 47 : 46.4, sad ? 55 : 56.4).dx,
+      p(sad ? 47 : 46.4, sad ? 55 : 56.4).dy,
+      p(sad ? 45 : 43.6, sad ? 51 : 49.5).dx,
+      p(sad ? 45 : 43.6, sad ? 51 : 49.5).dy,
     )
     ..close();
   canvas.drawPath(beak, Paint()..color = AppColors.penguinBeak);
-  canvas.drawPath(
-    Path()
-      ..moveTo(p(45.4, 52.6).dx, p(45.4, 52.6).dy)
-      ..quadraticBezierTo(
-        p(50, 54.4).dx,
-        p(50, 54.4).dy,
-        p(54.6, 52.6).dx,
-        p(54.6, 52.6).dy,
-      )
-      ..quadraticBezierTo(
-        p(53.4, 56.4).dx,
-        p(53.4, 56.4).dy,
-        p(50, 56.8).dx,
-        p(50, 56.8).dy,
-      )
-      ..quadraticBezierTo(
-        p(46.6, 56.4).dx,
-        p(46.6, 56.4).dy,
-        p(45.4, 52.6).dx,
-        p(45.4, 52.6).dy,
-      )
-      ..close(),
-    Paint()..color = AppColors.penguinBeakDark.withValues(alpha: 0.55),
-  );
+  final mouthPaint = Paint()
+    ..color = AppColors.penguinBeakDark.withValues(alpha: 0.7)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.25 * s
+    ..strokeCap = StrokeCap.round;
+  final mouth = Path()
+    ..moveTo(p(46, sad ? 54 : 52.5).dx, p(46, sad ? 54 : 52.5).dy);
+  if (sad) {
+    mouth.quadraticBezierTo(
+      p(50, 50.7).dx,
+      p(50, 50.7).dy,
+      p(54, 54).dx,
+      p(54, 54).dy,
+    );
+  } else {
+    mouth.quadraticBezierTo(
+      p(50, happy ? 56 : 54.5).dx,
+      p(50, happy ? 56 : 54.5).dy,
+      p(54, 52.5).dx,
+      p(54, 52.5).dy,
+    );
+  }
+  canvas.drawPath(mouth, mouthPaint);
 
   // A cozy coral scarf replaces the formal bow tie.
   canvas.save();

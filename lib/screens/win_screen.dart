@@ -34,12 +34,14 @@ class _WinScreenState extends State<WinScreen>
     duration: AppDurations.slow,
     vsync: this,
   );
-  late final Animation<double> _fade =
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-  late final Animation<double> _slide =
-      Tween<double>(begin: 24, end: 0).animate(
-    CurvedAnimation(parent: _controller, curve: AppCurves.smooth),
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOut,
   );
+  late final Animation<double> _slide = Tween<double>(
+    begin: 24,
+    end: 0,
+  ).animate(CurvedAnimation(parent: _controller, curve: AppCurves.smooth));
 
   @override
   void initState() {
@@ -89,12 +91,17 @@ class _WinScreenState extends State<WinScreen>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const PenguinLogo(size: 168, animated: true, happy: true),
+                      const PenguinLogo(
+                        size: 168,
+                        animated: true,
+                        expression: PenguinExpression.happy,
+                      ),
                       const SizedBox(height: AppSpacing.xl),
                       Text(
                         'Puzzle Solved!',
-                        style: theme.textTheme.displayMedium
-                            ?.copyWith(fontSize: 32),
+                        style: theme.textTheme.displayMedium?.copyWith(
+                          fontSize: 32,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: AppSpacing.xs),
@@ -133,18 +140,24 @@ class _WinScreenState extends State<WinScreen>
                         const SizedBox(height: AppSpacing.xl),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.lg,
-                              vertical: AppSpacing.sm),
+                            horizontal: AppSpacing.lg,
+                            vertical: AppSpacing.sm,
+                          ),
                           decoration: BoxDecoration(
-                            gradient: AppGradients.forColor(AppColors.brandMint),
+                            gradient: AppGradients.forColor(
+                              AppColors.brandMint,
+                            ),
                             borderRadius: BorderRadius.circular(AppRadius.pill),
                             boxShadow: AppShadows.glow(AppColors.brandMint),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.auto_awesome_rounded,
-                                  color: Colors.white, size: 18),
+                              Icon(
+                                Icons.auto_awesome_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
                               SizedBox(width: 8),
                               Text(
                                 'Perfect Game!',
@@ -199,7 +212,9 @@ class _StatRow extends StatelessWidget {
     final brightness = theme.brightness;
     return Container(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.md),
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
         color: AppTheme.surface(brightness),
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -221,8 +236,9 @@ class _StatRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           Text(

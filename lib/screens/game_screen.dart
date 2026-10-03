@@ -9,6 +9,8 @@ import '../widgets/action_buttons.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/gradient_background.dart';
 import '../widgets/number_pad.dart';
+import '../widgets/penguin_coach.dart';
+import '../widgets/penguin_logo.dart';
 import '../widgets/pressable.dart';
 import '../widgets/sudoku_grid.dart';
 import 'win_screen.dart';
@@ -20,15 +22,133 @@ class GameScreen extends ConsumerStatefulWidget {
   ConsumerState<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends ConsumerState<GameScreen> {
+class _GameScreenState extends ConsumerState<GameScreen>
+    with WidgetsBindingObserver {
   Timer? _timer;
   Duration _elapsed = Duration.zero;
   bool _navigatedToWin = false;
+  bool _appActive = true;
+  String _message = "I'm cheering for you! Let's take it one square at a time.";
+  PenguinMood _mood = PenguinMood.encouraging;
+  int _cheerCount = 0;
+
+  static const _cheers = [
+    'Nice thinking! Every square is a little step forward.',
+    "Happy flippers! You're making progress.",
+    'Keep going. Small steps solve big puzzles!',
+    "You've got this! Take your time and trust your logic.",
+  ];
+  static const _errorMessages = [
+    'A little wobble is okay! Check the row, column, and box.',
+    "Deep breath! Try another number. I'm still cheering for you.",
+    'Mistakes help us learn. Use notes to explore your next move.',
+  ];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _elapsed = ref.read(gameProvider).elapsedTime;
     _startTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+  }
+
+  void _say(String message, PenguinMood mood) {
+    setState(() {
+      _message = message;
+      _mood = mood;
+    });
+  }
+
+  void _reactToGame(GameState? previous, GameState next) {
+    if (previous == null) return;
+    if (previous.puzzle.createdAt != next.puzzle.createdAt ||
+        next.moveCount < previous.moveCount) {
+      _elapsed = next.elapsedTime;
+      _cheerCount = 0;
+      _say(
+        "A fresh start! Let's take it one square at a time.",
+        PenguinMood.encouraging,
+      );
+    } else if (next.status == GameStatus.lost &&
+        previous.status != GameStatus.lost) {
+      _say(
+        "Every puzzle is practice. I'm ready to try again with you!",
+        PenguinMood.gentle,
+      );
+    } else if (next.hintsUsed > previous.hintsUsed) {
+      final cell = next.selectedCell!;
+      final encouragement = switch (next.hintsUsed % 3) {
+        1 => 'Now check what it unlocks!',
+        2 => 'A little teamwork goes a long way!',
+        _ => 'You can take it from here!',
+      };
+      _say(
+        'Row ${cell.row + 1}, column ${cell.col + 1} is ${cell.value}. '
+        '$encouragement',
+        PenguinMood.thinking,
+      );
+    } else if (next.mistakes > previous.mistakes) {
+      _say(
+        _errorMessages[(next.mistakes - 1) % _errorMessages.length],
+        PenguinMood.gentle,
+      );
+    } else if (next.notesMode != previous.notesMode) {
+      _say(
+        next.notesMode
+            ? 'Pencil in the possibilities. Little notes, big ideas!'
+            : 'Ready to place a number? Check its row, column, and box.',
+        PenguinMood.thinking,
+      );
+    } else if (next.moveCount > previous.moveCount && !next.notesMode) {
+      final cell = next.selectedCell;
+      if (cell == null ||
+          cell.value == null ||
+          cell.isError ||
+          next.invalidCellIndices.contains(cell.index)) {
+        return;
+      }
+      if (next.completedRowColsBoxes.isNotEmpty) {
+        _say(
+          'A whole group complete! Give yourself a little flipper-five.',
+          PenguinMood.celebrating,
+        );
+      } else {
+        _say(_cheers[_cheerCount++ % _cheers.length], PenguinMood.celebrating);
+      }
+    }
+  }
+
+  void _requestHint() {
+    final game = ref.read(gameProvider);
+    if (game.status != GameStatus.playing) return;
+    if (game.hintsRemaining <= 0) {
+      _say(
+        'No hints left, but you can do this! Look for a row with one gap.',
+        PenguinMood.thinking,
+      );
+      return;
+    }
+    final cell = game.selectedCell;
+    if (cell == null || cell.isGiven) {
+      _say(
+        'Tap an empty square or a number you entered, then ask me for a hint!',
+        PenguinMood.thinking,
+      );
+      return;
+    }
+    if (cell.value == game.puzzle.solution[cell.row][cell.col]) {
+      _say(
+        'That square is already correct! Save your hint for another one.',
+        PenguinMood.celebrating,
+      );
+      return;
+    }
+    ref.read(gameProvider.notifier).useHint();
   }
 
   void _startTimer() {
@@ -36,10 +156,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final gameState = ref.read(gameProvider);
-      if (gameState.status == GameStatus.playing) {
-        setState(() {
-          _elapsed = _elapsed + const Duration(seconds: 1);
-        });
+      if (_appActive && gameState.status == GameStatus.playing) {
+        _elapsed = _elapsed + const Duration(seconds: 1);
         ref.read(gameProvider.notifier).updateTimer(_elapsed);
       }
     });
@@ -47,18 +165,21 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(gameProvider, _reactToGame);
     final gameState = ref.watch(gameProvider);
     final settings = ref.watch(settingsProvider);
 
     if (gameState.status == GameStatus.won && !_navigatedToWin) {
       _navigatedToWin = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) => WinScreen(
@@ -107,9 +228,28 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       }
     }
 
+    final invalidIndices = gameState.invalidCellIndices.toSet();
+    final completedIndices = <int>{};
+    for (final group in gameState.completedRowColsBoxes) {
+      for (final cell in puzzle.cells) {
+        if ((group >= 100 && group < 200 && cell.row == group - 100) ||
+            (group >= 200 && group < 300 && cell.col == group - 200) ||
+            (group >= 300 && group < 400 && cell.box == group - 300)) {
+          completedIndices.add(cell.index);
+        }
+      }
+    }
+
     final remainingCounts = List.generate(9, (i) {
       final number = i + 1;
-      final count = puzzle.cells.where((c) => c.value == number).length;
+      final count = puzzle.cells
+          .where(
+            (c) =>
+                c.value == number &&
+                !c.isError &&
+                !invalidIndices.contains(c.index),
+          )
+          .length;
       return 9 - count;
     });
 
@@ -121,77 +261,89 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         }
       },
       child: GradientScaffold(
-        appBar: _buildAppBar(context, puzzle.isDailyChallenge
-            ? 'Daily Challenge'
-            : puzzle.difficulty.label,
-            settings.showTimer ? _formatDuration(_elapsed) : null),
+        appBar: _buildAppBar(
+          context,
+          puzzle.isDailyChallenge ? 'Daily Challenge' : puzzle.difficulty.label,
+          settings.showTimer ? _formatDuration(_elapsed) : null,
+        ),
         body: SafeArea(
           child: ConfettiOverlay(
             celebrate: gameState.completedRowColsBoxes.isNotEmpty,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.lg),
-              child: Column(
-                children: [
-                  _StatusBar(
-                    mistakes: gameState.mistakes,
-                    mistakeLimit: settings.mistakeLimit,
-                    moveCount: gameState.moveCount,
-                    hintsRemaining: gameState.hintsRemaining,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 900;
+                final boardWidth = wide
+                    ? (constraints.maxHeight - 140).clamp(320.0, 520.0)
+                    : (constraints.maxWidth - AppSpacing.md * 2).clamp(
+                        0.0,
+                        560.0,
+                      );
+                final contentWidth = wide
+                    ? boardWidth + 320 + AppSpacing.xl
+                    : boardWidth;
+                final board = SudokuGrid(
+                  cellValues: cellValues,
+                  cellGiven: cellGiven,
+                  cellNotes: cellNotes,
+                  cellErrors: cellErrors,
+                  selectedIndex: selectedIndex,
+                  peerIndices: peerIndices,
+                  sameNumberIndices: sameNumberIndices,
+                  invalidIndices: invalidIndices,
+                  completedIndices: completedIndices,
+                  onCellTap: (index) {
+                    ref.read(gameProvider.notifier).selectCell(index);
+                  },
+                );
+                final controls = _buildControls(
+                  gameState,
+                  remainingCounts,
+                  columns: wide ? 3 : 9,
+                );
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                    AppSpacing.md,
+                    AppSpacing.lg,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  SudokuGrid(
-                    cellValues: cellValues,
-                    cellGiven: cellGiven,
-                    cellNotes: cellNotes,
-                    cellErrors: cellErrors,
-                    selectedIndex: selectedIndex,
-                    peerIndices: peerIndices,
-                    sameNumberIndices: sameNumberIndices,
-                    invalidIndices: gameState.invalidCellIndices.toSet(),
-                    completedIndices:
-                        gameState.completedRowColsBoxes.toSet(),
-                    onCellTap: (index) {
-                      ref.read(gameProvider.notifier).selectCell(index);
-                    },
+                  child: Center(
+                    child: SizedBox(
+                      width: contentWidth,
+                      child: Column(
+                        children: [
+                          PenguinCoach(
+                            message: _message,
+                            mood: _mood,
+                            mistakes: gameState.mistakes,
+                            mistakeLimit: settings.mistakeLimit,
+                            moveCount: gameState.moveCount,
+                            hintsRemaining: gameState.hintsRemaining,
+                            onHint: gameState.status == GameStatus.playing
+                                ? _requestHint
+                                : null,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          if (wide)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(width: boardWidth, child: board),
+                                const SizedBox(width: AppSpacing.xl),
+                                Expanded(child: controls),
+                              ],
+                            )
+                          else ...[
+                            board,
+                            const SizedBox(height: AppSpacing.lg),
+                            controls,
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-                  if (gameState.status == GameStatus.lost)
-                    _GameOverBanner(
-                      onNewGame: () {
-                        _navigatedToWin = false;
-                        _elapsed = Duration.zero;
-                        ref
-                            .read(gameProvider.notifier)
-                            .newGame(puzzle.difficulty);
-                      },
-                    )
-                  else ...[
-                    ActionButtons(
-                      notesMode: gameState.notesMode,
-                      canUndo: gameState.canUndo,
-                      canRedo: gameState.canRedo,
-                      hintsRemaining: gameState.hintsRemaining,
-                      hasSelection: selectedIndex != null,
-                      onUndo: () => ref.read(gameProvider.notifier).undo(),
-                      onRedo: () => ref.read(gameProvider.notifier).redo(),
-                      onErase: () =>
-                          ref.read(gameProvider.notifier).eraseCell(),
-                      onNotes: () =>
-                          ref.read(gameProvider.notifier).toggleNotesMode(),
-                      onHint: () => ref.read(gameProvider.notifier).useHint(),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    NumberPad(
-                      remainingCounts: remainingCounts,
-                      notesMode: gameState.notesMode,
-                      onNumberTap: (number) {
-                        ref.read(gameProvider.notifier).enterNumber(number);
-                      },
-                    ),
-                  ],
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -199,8 +351,53 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     );
   }
 
+  Widget _buildControls(
+    GameState game,
+    List<int> remainingCounts, {
+    required int columns,
+  }) {
+    if (game.status == GameStatus.lost) {
+      return _GameOverBanner(
+        onNewGame: () {
+          _navigatedToWin = false;
+          _elapsed = Duration.zero;
+          ref.read(gameProvider.notifier).newGame(game.puzzle.difficulty);
+        },
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ActionButtons(
+          notesMode: game.notesMode,
+          canUndo: game.canUndo,
+          canRedo: game.canRedo,
+          hintsRemaining: game.hintsRemaining,
+          hasSelection:
+              game.selectedCell != null && !game.selectedCell!.isGiven,
+          onUndo: () => ref.read(gameProvider.notifier).undo(),
+          onRedo: () => ref.read(gameProvider.notifier).redo(),
+          onErase: () => ref.read(gameProvider.notifier).eraseCell(),
+          onNotes: () => ref.read(gameProvider.notifier).toggleNotesMode(),
+          onHint: _requestHint,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        NumberPad(
+          columns: columns,
+          remainingCounts: remainingCounts,
+          notesMode: game.notesMode,
+          onNumberTap: (number) =>
+              ref.read(gameProvider.notifier).enterNumber(number),
+        ),
+      ],
+    );
+  }
+
   PreferredSizeWidget _buildAppBar(
-      BuildContext context, String title, String? time) {
+    BuildContext context,
+    String title,
+    String? time,
+  ) {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
     return AppBar(
@@ -214,8 +411,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
             decoration: BoxDecoration(
               color: AppTheme.surface(brightness),
               shape: BoxShape.circle,
-              border:
-                  Border.all(color: AppTheme.border(brightness), width: 1),
+              border: Border.all(color: AppTheme.border(brightness), width: 1),
               boxShadow: AppShadows.soft(brightness),
             ),
             child: const Icon(Icons.close_rounded, size: 22),
@@ -228,20 +424,24 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.md),
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: AppTheme.surface(brightness),
                 borderRadius: BorderRadius.circular(AppRadius.pill),
-                border:
-                    Border.all(color: AppTheme.border(brightness), width: 1),
+                border: Border.all(
+                  color: AppTheme.border(brightness),
+                  width: 1,
+                ),
                 boxShadow: AppShadows.soft(brightness),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.timer_outlined,
-                      size: 15, color: theme.colorScheme.primary),
+                  Icon(
+                    Icons.timer_outlined,
+                    size: 15,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(width: 5),
                   Text(
                     time,
@@ -265,110 +465,6 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   }
 }
 
-class _StatusBar extends StatelessWidget {
-  final int mistakes;
-  final int mistakeLimit;
-  final int moveCount;
-  final int hintsRemaining;
-
-  const _StatusBar({
-    required this.mistakes,
-    required this.mistakeLimit,
-    required this.moveCount,
-    required this.hintsRemaining,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: _StatChip(
-            icon: Icons.favorite_rounded,
-            value: mistakeLimit > 0 ? '$mistakes/$mistakeLimit' : '$mistakes',
-            label: 'Mistakes',
-            accent: mistakes > 0 ? theme.colorScheme.error : null,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _StatChip(
-            icon: Icons.touch_app_rounded,
-            value: '$moveCount',
-            label: 'Moves',
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _StatChip(
-            icon: Icons.lightbulb_rounded,
-            value: '$hintsRemaining',
-            label: 'Hints',
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color? accent;
-
-  const _StatChip({
-    required this.icon,
-    required this.value,
-    required this.label,
-    this.accent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final brightness = theme.brightness;
-    final color = accent ?? AppTheme.textSecondary(brightness);
-    return Container(
-      padding:
-          const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: 6),
-      decoration: BoxDecoration(
-        color: AppTheme.surface(brightness),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppTheme.border(brightness), width: 1),
-        boxShadow: AppShadows.soft(brightness),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 15, color: color),
-              const SizedBox(width: 5),
-              Text(
-                value,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: accent,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: AppTheme.textTertiary(brightness),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _GameOverBanner extends StatelessWidget {
   final VoidCallback onNewGame;
 
@@ -389,11 +485,14 @@ class _GameOverBanner extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(Icons.sentiment_dissatisfied_rounded,
-              size: 48, color: theme.colorScheme.error),
+          const PenguinLogo(
+            size: 72,
+            backdrop: false,
+            expression: PenguinExpression.sad,
+          ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Too many mistakes!',
+            'A fresh start awaits',
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
               color: theme.colorScheme.error,
@@ -401,7 +500,7 @@ class _GameOverBanner extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            "Don't worry — the penguin believes in you.",
+            "Don't worry. Pengu believes in you!",
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: AppTheme.textSecondary(theme.brightness),
