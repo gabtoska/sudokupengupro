@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import '../theme/layout.dart';
 
-/// A tactile tap wrapper that gives any child a subtle spring "press" — it
-/// scales down while held and springs back on release. This is the core
-/// micro-interaction reused across buttons, cards and keys for an iOS feel.
+/// The tap target behind every custom control. Adds a spring press, a hover
+/// state, a keyboard focus ring, and button semantics.
 class Pressable extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final double pressedScale;
   final bool enabled;
-  final HitTestBehavior behavior;
+
+  /// Corner radius of the focus ring; match the child's shape.
+  final double radius;
+
+  /// Announced instead of the child's own text when given.
+  final String? semanticLabel;
+  final bool? selected;
 
   const Pressable({
     super.key,
@@ -18,53 +24,80 @@ class Pressable extends StatefulWidget {
     this.onTap,
     this.pressedScale = 0.96,
     this.enabled = true,
-    this.behavior = HitTestBehavior.opaque,
+    this.radius = AppRadius.lg,
+    this.semanticLabel,
+    this.selected,
   });
 
   @override
   State<Pressable> createState() => _PressableState();
 }
 
-class _PressableState extends State<Pressable>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: AppDurations.press,
-    reverseDuration: AppDurations.fast,
-    lowerBound: 0,
-    upperBound: 1,
-  );
+class _PressableState extends State<Pressable> {
+  bool _pressed = false;
+  bool _hovered = false;
+  bool _focused = false;
 
-  late final Animation<double> _scale = Tween<double>(
-    begin: 1.0,
-    end: widget.pressedScale,
-  ).animate(CurvedAnimation(parent: _controller, curve: AppCurves.press));
+  bool get _active => widget.enabled && widget.onTap != null;
 
-  void _setPressed(bool pressed) {
-    if (!widget.enabled) return;
-    if (pressed) {
-      _controller.forward();
-    } else {
-      _controller.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  void _set(VoidCallback change) {
+    if (mounted) setState(change);
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool active = widget.enabled && widget.onTap != null;
-    return GestureDetector(
-      behavior: widget.behavior,
-      onTapDown: active ? (_) => _setPressed(true) : null,
-      onTapUp: active ? (_) => _setPressed(false) : null,
-      onTapCancel: active ? () => _setPressed(false) : null,
-      onTap: active ? widget.onTap : null,
-      child: ScaleTransition(scale: _scale, child: widget.child),
+    final accent = Theme.of(context).colorScheme.primary;
+    final still = reduceMotion(context);
+    return Semantics(
+      button: true,
+      enabled: _active,
+      selected: widget.selected,
+      label: widget.semanticLabel,
+      excludeSemantics: widget.semanticLabel != null,
+      onTap: _active ? widget.onTap : null,
+      child: FocusableActionDetector(
+        enabled: _active,
+        mouseCursor:
+            _active ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onShowFocusHighlight: (v) => _set(() => _focused = v),
+        onShowHoverHighlight: (v) => _set(() => _hovered = v),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => widget.onTap?.call(),
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTapDown: _active ? (_) => _set(() => _pressed = true) : null,
+          onTapUp: _active ? (_) => _set(() => _pressed = false) : null,
+          onTapCancel: _active ? () => _set(() => _pressed = false) : null,
+          onTap: _active ? widget.onTap : null,
+          child: AnimatedScale(
+            scale: still
+                ? 1
+                : _pressed
+                    ? widget.pressedScale
+                    : (_hovered && _active ? 1.012 : 1),
+            duration: still ? Duration.zero : AppDurations.press,
+            curve: AppCurves.press,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(widget.radius),
+                color: _hovered && _active
+                    ? accent.withValues(alpha: 0.05)
+                    : Colors.transparent,
+                border: Border.all(
+                  width: 2.5,
+                  color: _focused ? accent : Colors.transparent,
+                ),
+              ),
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -73,94 +106,122 @@ class _PressableState extends State<Pressable>
 class CircleIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
-  final String? tooltip;
+  final String tooltip;
   final double size;
 
   const CircleIconButton({
     super.key,
     required this.icon,
     required this.onTap,
-    this.tooltip,
+    required this.tooltip,
     this.size = 44,
   });
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final button = Pressable(
-      onTap: onTap,
-      pressedScale: 0.88,
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppTheme.surface(brightness),
-          shape: BoxShape.circle,
-          border: Border.all(color: AppTheme.border(brightness), width: 1),
-          boxShadow: AppShadows.soft(brightness),
+    return Tooltip(
+      message: tooltip,
+      excludeFromSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        pressedScale: 0.88,
+        radius: AppRadius.pill,
+        semanticLabel: tooltip,
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppTheme.surface(brightness),
+            shape: BoxShape.circle,
+            border: Border.all(color: AppTheme.border(brightness)),
+            boxShadow: AppShadows.soft(brightness),
+          ),
+          child: Icon(icon, size: 22),
         ),
-        child: Icon(icon, size: 22),
       ),
     );
-    if (tooltip == null) return button;
-    return Tooltip(message: tooltip!, child: button);
   }
 }
 
-/// A premium surface container: rounded, softly shadowed, hairline-bordered.
-/// The building block for every card in the app.
+/// The surface every card in the app is built on.
 class AppCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
-  final Color? color;
   final Gradient? gradient;
+  final Color? borderColor;
   final double radius;
-  final List<BoxShadow>? shadow;
-  final Border? border;
-  final double pressedScale;
+  final String? semanticLabel;
 
   const AppCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(AppSpacing.md),
     this.onTap,
-    this.color,
     this.gradient,
+    this.borderColor,
     this.radius = AppRadius.lg,
-    this.shadow,
-    this.border,
-    this.pressedScale = 0.98,
+    this.semanticLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final resolvedBorder = border ??
-        Border.all(color: AppTheme.border(brightness), width: 1);
-
-    final content = AnimatedContainer(
-      duration: AppDurations.medium,
-      curve: AppCurves.smooth,
+    final content = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient == null
-            ? (color ?? AppTheme.surface(brightness))
-            : null,
+        color: gradient == null ? AppTheme.surface(brightness) : null,
         gradient: gradient,
         borderRadius: BorderRadius.circular(radius),
-        border: gradient == null ? resolvedBorder : null,
-        boxShadow: shadow ?? AppShadows.card(brightness),
+        border: gradient == null
+            ? Border.all(color: borderColor ?? AppTheme.border(brightness))
+            : null,
+        boxShadow: AppShadows.soft(brightness),
       ),
       child: child,
     );
-
     if (onTap == null) return content;
     return Pressable(
       onTap: onTap,
-      pressedScale: pressedScale,
+      pressedScale: 0.98,
+      radius: radius,
+      semanticLabel: semanticLabel,
       child: content,
+    );
+  }
+}
+
+/// Heading above a group of content.
+class SectionTitle extends StatelessWidget {
+  final String text;
+  final Widget? trailing;
+
+  const SectionTitle(this.text, {super.key, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(
+          left: 4, top: AppSpacing.xl, bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                text,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
     );
   }
 }

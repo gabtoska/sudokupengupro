@@ -171,18 +171,18 @@ class AppGradients {
     );
   }
 
-  static LinearGradient accent = const LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF5C89F5), Color(0xFF4C7DF0)],
-  );
+  static LinearGradient accent(Color color) => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [color, Color.lerp(color, Colors.black, 0.22)!],
+      );
 
   static LinearGradient forColor(Color color) => LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          Color.lerp(color, Colors.white, 0.18)!,
           color,
+          Color.lerp(color, Colors.black, 0.15)!,
         ],
       );
 }

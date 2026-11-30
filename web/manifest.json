@@ -3,10 +3,10 @@
     "short_name": "Pingu Sudoku",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#4C7DF0",
-    "theme_color": "#4C7DF0",
+    "background_color": "#F1F3F9",
+    "theme_color": "#2B5FD9",
     "description": "A cosy, premium Sudoku game hosted by a very cute penguin.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

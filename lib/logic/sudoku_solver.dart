@@ -38,29 +38,71 @@ class SudokuSolver {
     return true;
   }
 
+  /// Counts solutions up to [limit]. Always branches on the cell with the
+  /// fewest candidates, which keeps sparse expert grids fast.
   static int countSolutions(List<List<int>> grid, {int limit = 2}) {
-    int count = 0;
-    void backtrack() {
-      if (count >= limit) return;
-      for (int row = 0; row < 9; row++) {
-        for (int col = 0; col < 9; col++) {
-          if (grid[row][col] == 0) {
-            for (int num = 1; num <= 9; num++) {
-              if (isValidPlacement(grid, row, col, num)) {
-                grid[row][col] = num;
-                backtrack();
-                grid[row][col] = 0;
-                if (count >= limit) return;
-              }
-            }
-            return;
-          }
-        }
+    final rows = List.filled(9, 0);
+    final cols = List.filled(9, 0);
+    final boxes = List.filled(9, 0);
+    final empty = <int>[];
+    for (var i = 0; i < 81; i++) {
+      final r = i ~/ 9, c = i % 9;
+      final v = grid[r][c];
+      if (v == 0) {
+        empty.add(i);
+        continue;
       }
-      count++;
+      final bit = 1 << v;
+      final b = (r ~/ 3) * 3 + c ~/ 3;
+      if ((rows[r] | cols[c] | boxes[b]) & bit != 0) return 0;
+      rows[r] |= bit;
+      cols[c] |= bit;
+      boxes[b] |= bit;
     }
 
-    backtrack();
+    var count = 0;
+    void search(int depth) {
+      if (depth == empty.length) {
+        count++;
+        return;
+      }
+      var best = depth, bestMask = 0, bestCount = 10;
+      for (var k = depth; k < empty.length; k++) {
+        final i = empty[k];
+        final r = i ~/ 9, c = i % 9;
+        final used = rows[r] | cols[c] | boxes[(r ~/ 3) * 3 + c ~/ 3];
+        final mask = 0x3FE ^ used;
+        var n = 0;
+        for (var m = mask; m != 0; m &= m - 1) {
+          n++;
+        }
+        if (n < bestCount) {
+          best = k;
+          bestMask = mask;
+          bestCount = n;
+          if (n <= 1) break;
+        }
+      }
+      if (bestCount == 0) return;
+      final cell = empty[best];
+      empty[best] = empty[depth];
+      empty[depth] = cell;
+      final r = cell ~/ 9, c = cell % 9, b = (r ~/ 3) * 3 + c ~/ 3;
+      for (var m = bestMask; m != 0 && count < limit; m &= m - 1) {
+        final bit = m ^ (m & (m - 1));
+        rows[r] |= bit;
+        cols[c] |= bit;
+        boxes[b] |= bit;
+        search(depth + 1);
+        rows[r] ^= bit;
+        cols[c] ^= bit;
+        boxes[b] ^= bit;
+      }
+      empty[depth] = empty[best];
+      empty[best] = cell;
+    }
+
+    search(0);
     return count;
   }
 

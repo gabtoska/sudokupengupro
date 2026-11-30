@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/app_settings.dart';
-import '../models/difficulty.dart';
 import '../services/audio_service.dart';
 import '../services/haptics_service.dart';
 import '../services/storage_service.dart';
@@ -20,9 +19,9 @@ final hapticsServiceProvider = Provider<HapticsService>((ref) {
 });
 
 class SettingsNotifier extends Notifier<AppSettings> {
-  late final StorageService _storage;
-  late final AudioService _audio;
-  late final HapticsService _haptics;
+  late StorageService _storage;
+  late AudioService _audio;
+  late HapticsService _haptics;
 
   @override
   AppSettings build() {
@@ -36,8 +35,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
     await _storage.saveSettings(state);
   }
 
-  Future<void> toggleDarkMode() async {
-    state = state.copyWith(isDarkMode: !state.isDarkMode);
+  /// Changes settings that need no side effects beyond being saved.
+  Future<void> update(AppSettings Function(AppSettings s) change) async {
+    state = change(state);
     await _persist();
   }
 
@@ -68,36 +68,6 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> setMusicVolume(double volume) async {
     state = state.copyWith(musicVolume: volume);
     _audio.updateSettings(musicVolume: volume);
-    await _persist();
-  }
-
-  Future<void> setDefaultDifficulty(Difficulty difficulty) async {
-    state = state.copyWith(defaultDifficulty: difficulty);
-    await _persist();
-  }
-
-  Future<void> setMistakeLimit(int limit) async {
-    state = state.copyWith(mistakeLimit: limit);
-    await _persist();
-  }
-
-  Future<void> toggleHighlightSameNumbers() async {
-    state = state.copyWith(highlightSameNumbers: !state.highlightSameNumbers);
-    await _persist();
-  }
-
-  Future<void> toggleHighlightPeers() async {
-    state = state.copyWith(highlightPeers: !state.highlightPeers);
-    await _persist();
-  }
-
-  Future<void> toggleShowTimer() async {
-    state = state.copyWith(showTimer: !state.showTimer);
-    await _persist();
-  }
-
-  Future<void> toggleAutoValidate() async {
-    state = state.copyWith(autoValidate: !state.autoValidate);
     await _persist();
   }
 

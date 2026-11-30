@@ -1,286 +1,305 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import '../models/difficulty.dart';
-import '../theme/app_colors.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../models/game_stats.dart';
+import '../providers/game_provider.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import '../theme/layout.dart';
+import '../utils/format.dart';
+import '../widgets/achievement_tile.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/gradient_background.dart';
 import '../widgets/penguin_logo.dart';
-import 'home_screen.dart';
+import '../widgets/pressable.dart';
+import 'game_screen.dart';
 
-class WinScreen extends StatefulWidget {
-  final Duration elapsedTime;
-  final int mistakes;
-  final int hintsUsed;
-  final Difficulty difficulty;
-  final bool isDailyChallenge;
-
-  const WinScreen({
-    super.key,
-    required this.elapsedTime,
-    required this.mistakes,
-    required this.hintsUsed,
-    required this.difficulty,
-    this.isDailyChallenge = false,
-  });
-
-  @override
-  State<WinScreen> createState() => _WinScreenState();
+/// Share text for a finished game; carries no personal data.
+String shareText(GameStats s) {
+  final what = s.isDailyChallenge
+      ? 'the daily ${s.difficulty.label}'
+      : 'a ${s.difficulty.label}';
+  final how = s.isPerfect
+      ? 'a perfect game'
+      : '${plural(s.mistakes, 'mistake')}, ${plural(s.hintsUsed, 'hint')}';
+  return '🐧 Sudoku Pingu Pro\n'
+      'I solved $what puzzle in ${formatClock(s.timeElapsed)} ($how)';
 }
 
-const _penguinMessages = [
-  'Waddle you do next, champ?',
-  'Ice-cold logic. You\'re a natural!',
-  'The penguin council is impressed.',
-  'You slid through that one like a pro!',
-  'Fish tacos all around — you earned it!',
-  'Cooler than the other side of the pillow.',
-];
+class WinScreen extends ConsumerStatefulWidget {
+  const WinScreen({super.key});
 
-class _WinScreenState extends State<WinScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    duration: AppDurations.slow,
-    vsync: this,
-  );
-  late final Animation<double> _fade =
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-  late final Animation<double> _slide =
-      Tween<double>(begin: 24, end: 0).animate(
-    CurvedAnimation(parent: _controller, curve: AppCurves.smooth),
-  );
+  @override
+  ConsumerState<WinScreen> createState() => _WinScreenState();
+}
 
-  late final String _penguinMessage;
+class _WinScreenState extends ConsumerState<WinScreen> {
+  // Kept for this screen's lifetime: starting the next puzzle resets the game.
+  late final WinResult _result;
+  late final String _line;
+
+  static const _lines = [
+    'Waddle you do next, champ?',
+    "Ice-cold logic. You're a natural!",
+    'The penguin council is impressed.',
+    'You slid through that one like a pro!',
+    'Fish tacos all around. You earned it!',
+    'Cooler than the other side of the pillow.',
+  ];
 
   @override
   void initState() {
     super.initState();
-    _penguinMessage =
-        _penguinMessages[Random().nextInt(_penguinMessages.length)];
-    _controller.forward();
+    _result = ref.read(gameProvider).result!;
+    _line = _lines[Random().nextInt(_lines.length)];
   }
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _goHome() {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const HomeScreen()),
-      (_) => false,
+  Future<void> _share() async {
+    final text = shareText(_result.stats);
+    final messenger = ScaffoldMessenger.of(context);
+    final box = context.findRenderObject() as RenderBox?;
+    try {
+      final result = await SharePlus.instance.share(ShareParams(
+        text: text,
+        mailToFallbackEnabled: false,
+        // Anchors the share sheet, which iPad requires.
+        sharePositionOrigin:
+            box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+      ));
+      if (result.status != ShareResultStatus.unavailable) return;
+    } catch (_) {
+      // No share sheet here (common on desktop browsers): copy instead.
+    }
+    await Clipboard.setData(ClipboardData(text: text));
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Result copied to the clipboard')),
     );
+  }
+
+  void _next() {
+    ref.read(gameProvider.notifier).newGame(_result.stats.difficulty);
+    Navigator.of(context)
+        .pushReplacement(appRoute<void>(context, const GameScreen()));
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final perfect = widget.mistakes == 0 && widget.hintsUsed == 0;
+    final b = theme.brightness;
+    final s = _result.stats;
+    final still = reduceMotion(context);
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _goHome();
-      },
-      child: GradientScaffold(
-        body: SafeArea(
-          child: ConfettiOverlay(
-            celebrate: true,
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) => Opacity(
-                    opacity: _fade.value,
-                    child: Transform.translate(
-                      offset: Offset(0, _slide.value),
-                      child: child,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const PenguinLogo(size: 168, animated: true, happy: true),
-                      const SizedBox(height: AppSpacing.xl),
-                      Text(
-                        'Puzzle Solved!',
-                        style: theme.textTheme.displayMedium
-                            ?.copyWith(fontSize: 32),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        widget.isDailyChallenge
-                            ? 'Daily Challenge complete'
-                            : '${widget.difficulty.label} complete',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: AppTheme.textSecondary(theme.brightness),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      _PenguinBubble(message: _penguinMessage),
-                      const SizedBox(height: AppSpacing.xl),
-                      _StatRow(
-                        icon: Icons.timer_outlined,
-                        label: 'Time',
-                        value: _formatDuration(widget.elapsedTime),
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _StatRow(
-                        icon: Icons.favorite_rounded,
-                        label: 'Mistakes',
-                        value: '${widget.mistakes}',
-                        color: widget.mistakes == 0
-                            ? AppColors.brandMint
-                            : theme.colorScheme.error,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _StatRow(
-                        icon: Icons.lightbulb_outline_rounded,
-                        label: 'Hints Used',
-                        value: '${widget.hintsUsed}',
-                        color: AppColors.brandAmber,
-                      ),
-                      if (perfect) ...[
-                        const SizedBox(height: AppSpacing.xl),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.lg,
-                              vertical: AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            gradient: AppGradients.forColor(AppColors.brandMint),
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                            boxShadow: AppShadows.glow(AppColors.brandMint),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.auto_awesome_rounded,
-                                  color: Colors.white, size: 18),
-                              SizedBox(width: 8),
-                              Text(
-                                'Perfect Game!',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.xxl),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _goHome,
-                          child: const Text('Back to Home'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+    final sections = <Widget>[
+      const Center(
+        child: ExcludeSemantics(
+          child: PenguinLogo(size: 150, animated: true, happy: true),
+        ),
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      Semantics(
+        header: true,
+        child: Text(
+          'Puzzle solved!',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineLarge,
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        _line,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodyLarge
+            ?.copyWith(color: AppTheme.textSecondary(b)),
+      ),
+      const SizedBox(height: AppSpacing.md),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: AppSpacing.xs,
+        runSpacing: AppSpacing.xs,
+        children: [
+          _Tag(
+            icon: s.isDailyChallenge
+                ? Icons.today_rounded
+                : Icons.signal_cellular_alt_rounded,
+            text: s.isDailyChallenge
+                ? 'Daily · ${s.difficulty.label}'
+                : s.difficulty.label,
+          ),
+          if (_result.isNewBest)
+            const _Tag(
+                icon: Icons.emoji_events_rounded,
+                text: 'New best time',
+                strong: true),
+          if (s.isPerfect)
+            const _Tag(
+                icon: Icons.auto_awesome_rounded,
+                text: 'Perfect game',
+                strong: true),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      Row(
+        children: [
+          Expanded(
+            child: _Figure(
+              label: 'Time',
+              child: TweenAnimationBuilder<int>(
+                tween: IntTween(
+                    begin: still ? s.timeElapsed.inSeconds : 0,
+                    end: s.timeElapsed.inSeconds),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, _) =>
+                    _FigureText(formatClock(Duration(seconds: v))),
               ),
             ),
           ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _Figure(label: 'Mistakes', child: _FigureText('${s.mistakes}')),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _Figure(label: 'Hints', child: _FigureText('${s.hintsUsed}')),
+          ),
+        ],
+      ),
+      if (_result.unlocked.isNotEmpty) ...[
+        SectionTitle(
+            _result.unlocked.length == 1 ? 'Unlocked' : 'Unlocked together'),
+        for (final a in _result.unlocked)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: AchievementTile(achievement: a),
+          ),
+      ],
+      const SizedBox(height: AppSpacing.xl),
+      ElevatedButton(
+        onPressed: _next,
+        child: Text('New ${s.difficulty.label} puzzle'),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _share,
+              icon: const Icon(Icons.ios_share_rounded, size: 20),
+              label: const Text('Share'),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.home_rounded, size: 20),
+              label: const Text('Home'),
+            ),
+          ),
+        ],
+      ),
+    ];
+
+    return GradientScaffold(
+      body: ConfettiOverlay(
+        onStart: true,
+        child: PageBody(
+          maxWidth: 480,
+          children: still
+              ? sections
+              : sections
+                  .animate(interval: 40.ms)
+                  .fadeIn(duration: 300.ms)
+                  .moveY(begin: 18, curve: Curves.easeOutCubic),
         ),
       ),
     );
   }
-
-  String _formatDuration(Duration d) => '${d.inMinutes}m ${d.inSeconds % 60}s';
 }
 
-class _PenguinBubble extends StatelessWidget {
-  final String message;
-
-  const _PenguinBubble({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final brightness = theme.brightness;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppTheme.surface(brightness),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppTheme.border(brightness), width: 1),
-        boxShadow: AppShadows.soft(brightness),
-      ),
-      child: Text(
-        message,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontStyle: FontStyle.italic,
-          fontWeight: FontWeight.w600,
-        ),
-        textAlign: TextAlign.center,
-      ),
-    );
-  }
-}
-
-class _StatRow extends StatelessWidget {
+class _Tag extends StatelessWidget {
   final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
+  final String text;
+  final bool strong;
 
-  const _StatRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+  const _Tag({required this.icon, required this.text, this.strong = false});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final brightness = theme.brightness;
+    final ink =
+        strong ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
     return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.md),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: AppTheme.surface(brightness),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppTheme.border(brightness), width: 1),
-        boxShadow: AppShadows.soft(brightness),
+        color: strong
+            ? theme.colorScheme.primary
+            : theme.colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
+          Icon(icon, size: 16, color: ink),
+          const SizedBox(width: 6),
+          Flexible(
             child: Text(
-              label,
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ),
-          Text(
-            value,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: color,
+              text,
+              style: theme.textTheme.labelLarge
+                  ?.copyWith(color: ink, fontWeight: FontWeight.w700),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _Figure extends StatelessWidget {
+  final String label;
+  final Widget child;
+
+  const _Figure({required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MergeSemantics(
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.md, horizontal: AppSpacing.xs),
+        child: Column(
+          children: [
+            FittedBox(child: child),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: AppTheme.textSecondary(theme.brightness)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FigureText extends StatelessWidget {
+  final String text;
+
+  const _FigureText(this.text);
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+          fontWeight: FontWeight.w800,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      );
 }

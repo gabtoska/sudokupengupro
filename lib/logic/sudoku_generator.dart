@@ -51,13 +51,15 @@ class SudokuGenerator {
     );
   }
 
+  static Difficulty dailyDifficulty(DateTime date) =>
+      Difficulty.values[(date.year * 10000 + date.month * 100 + date.day) % 4];
+
   static SudokuPuzzle generateDailyChallenge({DateTime? date}) {
     final dailyDate = date ?? DateTime.now();
     final seed = dailyDate.year * 10000 + dailyDate.month * 100 + dailyDate.day;
     final rng = math.Random(seed);
 
-    final difficultyIndex = seed % 4;
-    final difficulty = Difficulty.values[difficultyIndex];
+    final difficulty = dailyDifficulty(dailyDate);
 
     final puzzle = generate(difficulty, random: rng);
     return SudokuPuzzle(

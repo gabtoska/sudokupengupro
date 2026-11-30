@@ -26,6 +26,37 @@ class SudokuPuzzle {
         createdAt: DateTime.now(),
       );
 
+  /// Copy with the given cells swapped in, keyed by board index.
+  SudokuPuzzle withCells(Map<int, SudokuCell> changes) => SudokuPuzzle(
+        difficulty: difficulty,
+        cells: [
+          for (var i = 0; i < cells.length; i++) changes[i] ?? cells[i],
+        ],
+        solution: solution,
+        createdAt: createdAt,
+        isDailyChallenge: isDailyChallenge,
+        dailyDate: dailyDate,
+      );
+
+  /// The same puzzle with every player entry removed.
+  SudokuPuzzle cleared() => withCells({
+        for (final c in cells)
+          c.index: SudokuCell(
+            row: c.row,
+            col: c.col,
+            givenValue: c.givenValue,
+          ),
+      });
+
+  int solutionAt(int index) => solution[index ~/ 9][index % 9];
+
+  /// Share of the originally empty cells that are now filled, 0–1.
+  double get progress {
+    final open = cells.where((c) => !c.isGiven).length;
+    if (open == 0) return 0;
+    return cells.where((c) => !c.isGiven && c.value != null).length / open;
+  }
+
   SudokuCell cellAt(int row, int col) => cells[row * 9 + col];
 
   List<SudokuCell> cellsInRow(int row) =>

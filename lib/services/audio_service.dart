@@ -2,8 +2,8 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
 class AudioService {
-  final AudioPlayer _sfxPlayer = AudioPlayer();
-  final AudioPlayer _musicPlayer = AudioPlayer();
+  late final AudioPlayer _sfxPlayer = AudioPlayer();
+  late final AudioPlayer _musicPlayer = AudioPlayer();
 
   bool _soundEnabled = true;
   bool _musicEnabled = false;
@@ -53,7 +53,7 @@ class AudioService {
     if (!_soundEnabled) return;
     try {
       await _sfxPlayer.stop();
-      await _sfxPlayer.play(AssetSource('audio/tap.mp3'));
+      await _sfxPlayer.play(AssetSource('audio/tap.wav'));
     } catch (e) {
       debugPrint('AudioService: tap sound failed: $e');
     }
@@ -63,7 +63,7 @@ class AudioService {
     if (!_soundEnabled) return;
     try {
       await _sfxPlayer.stop();
-      await _sfxPlayer.play(AssetSource('audio/success.mp3'));
+      await _sfxPlayer.play(AssetSource('audio/success.wav'));
     } catch (e) {
       debugPrint('AudioService: success sound failed: $e');
     }
@@ -73,7 +73,7 @@ class AudioService {
     if (!_soundEnabled) return;
     try {
       await _sfxPlayer.stop();
-      await _sfxPlayer.play(AssetSource('audio/error.mp3'));
+      await _sfxPlayer.play(AssetSource('audio/error.wav'));
     } catch (e) {
       debugPrint('AudioService: error sound failed: $e');
     }
@@ -83,7 +83,7 @@ class AudioService {
     if (!_soundEnabled) return;
     try {
       await _sfxPlayer.stop();
-      await _sfxPlayer.play(AssetSource('audio/win.mp3'));
+      await _sfxPlayer.play(AssetSource('audio/win.wav'));
     } catch (e) {
       debugPrint('AudioService: win sound failed: $e');
     }
@@ -93,7 +93,7 @@ class AudioService {
     if (!_musicEnabled) return;
     try {
       await _musicPlayer.stop();
-      await _musicPlayer.play(AssetSource('audio/background_loop.mp3'));
+      await _musicPlayer.play(AssetSource('audio/background_loop.wav'));
     } catch (e) {
       debugPrint('AudioService: background music failed: $e');
     }
@@ -105,6 +105,21 @@ class AudioService {
     } catch (e) {
       debugPrint('AudioService: stop music failed: $e');
     }
+  }
+
+  /// Silences music while the app is in the background.
+  Future<void> suspend() async {
+    if (!_musicEnabled) return;
+    try {
+      await _musicPlayer.pause();
+    } catch (_) {}
+  }
+
+  Future<void> unsuspend() async {
+    if (!_musicEnabled) return;
+    try {
+      await _musicPlayer.resume();
+    } catch (_) {}
   }
 
   Future<void> dispose() async {

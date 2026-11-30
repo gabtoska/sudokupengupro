@@ -3,136 +3,164 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'pressable.dart';
 
-/// The bottom number keypad. Each digit is a floating, spring-pressed tile
-/// that shows how many of that number remain. In notes mode the pad shifts to
-/// an accent-tinted palette so the current mode is unmistakable.
+/// The digit keys, arranged in [columns]. Each shows how many of that digit
+/// are still to place. In notes mode the pad switches to an accent tint.
 class NumberPad extends StatelessWidget {
-  final List<int> remainingCounts;
+  static const double gap = 8;
+
+  final int columns;
+  final double keyHeight;
+  final List<int> remaining;
   final bool notesMode;
-  final ValueChanged<int> onNumberTap;
+  final int? activeDigit;
+  final ValueChanged<int> onTap;
+
+  /// Fills the spare tenth slot of a five-column pad.
+  final VoidCallback? onErase;
 
   const NumberPad({
     super.key,
-    required this.remainingCounts,
+    required this.columns,
+    required this.keyHeight,
+    required this.remaining,
     required this.notesMode,
-    required this.onNumberTap,
+    required this.activeDigit,
+    required this.onTap,
+    this.onErase,
   });
+
+  static int rowsFor(int columns) => (9 / columns).ceil();
+
+  static double heightFor(int columns, double keyHeight) =>
+      rowsFor(columns) * (keyHeight + gap) - gap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: List.generate(9, (i) {
-        final number = i + 1;
-        final remaining = remainingCounts[i];
-        final isComplete = remaining <= 0;
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
-            child: _NumberKey(
-              number: number,
-              remaining: remaining,
-              isComplete: isComplete,
-              notesMode: notesMode,
-              onTap: isComplete ? null : () => onNumberTap(number),
+    final rows = rowsFor(columns);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var r = 0; r < rows; r++)
+          Padding(
+            padding: EdgeInsets.only(top: r == 0 ? 0 : gap),
+            child: SizedBox(
+              height: keyHeight,
+              child: Row(
+                children: [
+                  for (var c = 0; c < columns; c++) ...[
+                    if (c > 0) const SizedBox(width: gap),
+                    Expanded(child: _slot(context, r * columns + c + 1)),
+                  ],
+                ],
+              ),
             ),
           ),
-        );
-      }),
+      ],
+    );
+  }
+
+  Widget _slot(BuildContext context, int n) {
+    if (n > 9) {
+      return Pressable(
+        onTap: onErase,
+        radius: AppRadius.md,
+        pressedScale: 0.92,
+        semanticLabel: 'Erase',
+        child: _KeyFace(
+          child: Icon(Icons.backspace_outlined,
+              size: 20, color: Theme.of(context).colorScheme.onSurface),
+        ),
+      );
+    }
+    final theme = Theme.of(context);
+    final left = remaining[n - 1];
+    final done = left <= 0;
+    final active = activeDigit == n;
+    final accent = theme.colorScheme.primary;
+    final ink = active
+        ? theme.colorScheme.onPrimary
+        : done
+            ? AppTheme.textTertiary(theme.brightness)
+            : accent;
+    return Pressable(
+      onTap: done && !notesMode ? null : () => onTap(n),
+      radius: AppRadius.md,
+      pressedScale: 0.92,
+      selected: activeDigit == null ? null : active,
+      semanticLabel: '$n, ${done ? 'complete' : '$left left'}'
+          '${notesMode ? ', notes' : ''}',
+      child: _KeyFace(
+        fill: active
+            ? accent
+            : notesMode
+                ? theme.colorScheme.primaryContainer
+                : null,
+        outline: notesMode ? accent.withValues(alpha: 0.5) : null,
+        faded: done,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '$n',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontSize: (keyHeight * 0.44).clamp(20.0, 34.0),
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: ink,
+                ),
+              ),
+              if (keyHeight >= 44)
+                done
+                    ? Icon(Icons.check_rounded, size: 13, color: ink)
+                    : Text(
+                        '$left',
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.1,
+                          fontWeight: FontWeight.w600,
+                          color: active
+                              ? ink
+                              : AppTheme.textTertiary(theme.brightness),
+                        ),
+                      ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _NumberKey extends StatelessWidget {
-  final int number;
-  final int remaining;
-  final bool isComplete;
-  final bool notesMode;
-  final VoidCallback? onTap;
+class _KeyFace extends StatelessWidget {
+  final Widget child;
+  final Color? fill;
+  final Color? outline;
+  final bool faded;
 
-  const _NumberKey({
-    required this.number,
-    required this.remaining,
-    required this.isComplete,
-    required this.notesMode,
-    required this.onTap,
+  const _KeyFace({
+    required this.child,
+    this.fill,
+    this.outline,
+    this.faded = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final brightness = theme.brightness;
-    final accent =
-        notesMode ? theme.colorScheme.secondary : theme.colorScheme.primary;
-
-    final Color numberColor;
-    if (isComplete) {
-      numberColor = AppTheme.textTertiary(brightness);
-    } else {
-      numberColor = accent;
-    }
-
-    return Semantics(
-      label: 'Number $number, '
-          '${isComplete ? "complete" : "$remaining remaining"}'
-          '${notesMode ? ", notes mode" : ""}',
-      button: true,
-      child: Pressable(
-        onTap: onTap,
-        pressedScale: 0.92,
-        child: AnimatedOpacity(
-          duration: AppDurations.medium,
-          opacity: isComplete ? 0.4 : 1,
-          child: AnimatedContainer(
-            duration: AppDurations.medium,
-            curve: AppCurves.smooth,
-            height: 60,
-            decoration: BoxDecoration(
-              color: notesMode && !isComplete
-                  ? accent.withValues(alpha: 0.12)
-                  : AppTheme.surface(brightness),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: notesMode && !isComplete
-                    ? accent.withValues(alpha: 0.45)
-                    : AppTheme.border(brightness),
-                width: notesMode && !isComplete ? 1.5 : 1,
-              ),
-              boxShadow: isComplete ? null : AppShadows.soft(brightness),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '$number',
-                  style: TextStyle(
-                    fontSize: 24,
-                    height: 1,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
-                    color: numberColor,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                if (!isComplete)
-                  Text(
-                    '$remaining',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textTertiary(brightness),
-                    ),
-                  )
-                else
-                  Icon(
-                    Icons.check_rounded,
-                    size: 12,
-                    color: AppTheme.textTertiary(brightness),
-                  ),
-              ],
-            ),
-          ),
-        ),
+    final b = Theme.of(context).brightness;
+    return AnimatedContainer(
+      duration: AppDurations.fast,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fill ?? (faded ? AppTheme.surfaceAlt(b) : AppTheme.surface(b)),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: outline ?? AppTheme.border(b)),
+        boxShadow: faded ? null : AppShadows.soft(b),
       ),
+      child: child,
     );
   }
 }

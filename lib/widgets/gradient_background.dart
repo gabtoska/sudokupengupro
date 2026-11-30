@@ -2,28 +2,28 @@ import 'package:flutter/material.dart';
 import '../theme/app_tokens.dart';
 
 /// A Scaffold whose background is the app's ambient vertical gradient. Used on
-/// every screen so the whole app shares one continuous, premium canvas.
+/// every screen so the whole app shares one continuous canvas.
 class GradientScaffold extends StatelessWidget {
   final Widget body;
-  final PreferredSizeWidget? appBar;
-  final bool extendBodyBehindAppBar;
+  final Widget? bottomNavigationBar;
+  final bool extendBody;
 
   const GradientScaffold({
     super.key,
     required this.body,
-    this.appBar,
-    this.extendBodyBehindAppBar = true,
+    this.bottomNavigationBar,
+    this.extendBody = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    return Container(
+    return DecoratedBox(
       decoration: BoxDecoration(gradient: AppGradients.background(brightness)),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: extendBodyBehindAppBar,
-        appBar: appBar,
+        extendBody: extendBody,
+        bottomNavigationBar: bottomNavigationBar,
         body: body,
       ),
     );

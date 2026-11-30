@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'providers/settings_provider.dart';
-import 'screens/home_screen.dart';
+import 'screens/app_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/audio_service.dart';
 import 'services/storage_service.dart';
@@ -14,10 +14,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Edge-to-edge, premium translucent system chrome.
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   final storage = StorageService();
@@ -49,9 +45,16 @@ class SudokuPinguApp extends ConsumerStatefulWidget {
 }
 
 class _SudokuPinguAppState extends ConsumerState<SudokuPinguApp> {
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    final audio = ref.read(audioServiceProvider);
+    _lifecycle = AppLifecycleListener(
+      onHide: audio.suspend,
+      onShow: audio.unsuspend,
+    );
     // Push persisted audio/haptics preferences into the services once bound.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(settingsProvider.notifier).applyAudioSettings();
@@ -59,21 +62,30 @@ class _SudokuPinguAppState extends ConsumerState<SudokuPinguApp> {
   }
 
   @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isDarkMode = ref.watch(settingsProvider.select((s) => s.isDarkMode));
+    final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
+    final palette = ref.watch(settingsProvider.select((s) => s.palette));
+    final still = ref.watch(settingsProvider.select((s) => s.reduceMotion));
     final hasOnboarded =
         ref.watch(settingsProvider.select((s) => s.hasCompletedOnboarding));
 
     return MaterialApp(
       title: 'Sudoku Pingu Pro',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      theme: AppTheme.build(Brightness.light, palette),
+      darkTheme: AppTheme.build(Brightness.dark, palette),
+      themeMode: themeMode,
       scrollBehavior: const AppScrollBehavior(),
       builder: (context, child) {
         // Keep status-bar icon brightness in sync with the active theme.
         final brightness = Theme.of(context).brightness;
+        final media = MediaQuery.of(context);
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: brightness == Brightness.dark
               ? SystemUiOverlayStyle.light.copyWith(
@@ -84,10 +96,16 @@ class _SudokuPinguAppState extends ConsumerState<SudokuPinguApp> {
                   statusBarColor: Colors.transparent,
                   systemNavigationBarColor: Colors.transparent,
                 ),
-          child: child ?? const SizedBox.shrink(),
+          child: MediaQuery(
+            data: media.copyWith(
+              // The in-app switch adds to the system preference.
+              disableAnimations: still || media.disableAnimations,
+            ),
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
-      home: hasOnboarded ? const HomeScreen() : const OnboardingScreen(),
+      home: hasOnboarded ? const AppShell() : const OnboardingScreen(),
     );
   }
 }

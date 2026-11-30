@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/layout.dart';
 
 class PenguinLogo extends StatelessWidget {
   final double size;
@@ -77,7 +78,7 @@ class _AnimatedPenguinState extends State<_AnimatedPenguin>
   late final AnimationController _bobController = AnimationController(
     duration: const Duration(milliseconds: 2200),
     vsync: this,
-  )..repeat(reverse: true);
+  );
 
   late final Animation<double> _bob = CurvedAnimation(
     parent: _bobController,
@@ -87,7 +88,19 @@ class _AnimatedPenguinState extends State<_AnimatedPenguin>
   late final AnimationController _blinkController = AnimationController(
     duration: const Duration(milliseconds: 3400),
     vsync: this,
-  )..repeat();
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotion(context)) {
+      _bobController.value = 0.5;
+      _blinkController.value = 0;
+    } else if (!_bobController.isAnimating) {
+      _bobController.repeat(reverse: true);
+      _blinkController.repeat();
+    }
+  }
 
   @override
   void dispose() {

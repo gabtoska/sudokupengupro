@@ -28,7 +28,7 @@ void main() {
         overrides: [storageServiceProvider.overrideWithValue(storage)],
         child: MaterialApp(
           theme: AppTheme.light,
-          home: const StatsScreen(),
+          home: const Scaffold(body: StatsScreen()),
         ),
       ),
     );

@@ -1,8 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../logic/achievements.dart';
+import '../logic/hint_engine.dart';
+import '../logic/streaks.dart';
 import '../logic/sudoku_generator.dart';
 import '../logic/sudoku_validator.dart';
 import '../models/difficulty.dart';
+import '../models/game_state.dart';
 import '../models/game_stats.dart';
+import '../models/saved_game.dart';
 import '../models/sudoku_cell.dart';
 import '../models/sudoku_puzzle.dart';
 import '../services/audio_service.dart';
@@ -11,102 +16,32 @@ import '../services/storage_service.dart';
 import 'settings_provider.dart';
 import 'stats_provider.dart';
 
-enum GameStatus { playing, won, lost }
+export '../models/game_state.dart';
 
-class GameState {
-  final SudokuPuzzle puzzle;
-  final int? selectedIndex;
-  final bool notesMode;
-  final int mistakes;
-  final int moveCount;
-  final int hintsRemaining;
-  final int hintsUsed;
-  final Duration elapsedTime;
-  final GameStatus status;
-  final List<int> invalidCellIndices;
-  final List<int> completedRowColsBoxes;
-  final List<GameAction> undoStack;
-  final List<GameAction> redoStack;
+/// Elapsed time lives apart from [GameState] so the clock can tick every
+/// second without rebuilding the board.
+class ElapsedNotifier extends Notifier<Duration> {
+  @override
+  Duration build() => Duration.zero;
 
-  const GameState({
-    required this.puzzle,
-    this.selectedIndex,
-    this.notesMode = false,
-    this.mistakes = 0,
-    this.moveCount = 0,
-    this.hintsRemaining = 3,
-    this.hintsUsed = 0,
-    this.elapsedTime = Duration.zero,
-    this.status = GameStatus.playing,
-    this.invalidCellIndices = const [],
-    this.completedRowColsBoxes = const [],
-    this.undoStack = const [],
-    this.redoStack = const [],
-  });
-
-  GameState copyWith({
-    SudokuPuzzle? puzzle,
-    int? selectedIndex,
-    bool? notesMode,
-    int? mistakes,
-    int? moveCount,
-    int? hintsRemaining,
-    int? hintsUsed,
-    Duration? elapsedTime,
-    GameStatus? status,
-    List<int>? invalidCellIndices,
-    List<int>? completedRowColsBoxes,
-    List<GameAction>? undoStack,
-    List<GameAction>? redoStack,
-    bool clearSelection = false,
-  }) {
-    return GameState(
-      puzzle: puzzle ?? this.puzzle,
-      selectedIndex: clearSelection ? null : (selectedIndex ?? this.selectedIndex),
-      notesMode: notesMode ?? this.notesMode,
-      mistakes: mistakes ?? this.mistakes,
-      moveCount: moveCount ?? this.moveCount,
-      hintsRemaining: hintsRemaining ?? this.hintsRemaining,
-      hintsUsed: hintsUsed ?? this.hintsUsed,
-      elapsedTime: elapsedTime ?? this.elapsedTime,
-      status: status ?? this.status,
-      invalidCellIndices: invalidCellIndices ?? this.invalidCellIndices,
-      completedRowColsBoxes: completedRowColsBoxes ?? this.completedRowColsBoxes,
-      undoStack: undoStack ?? this.undoStack,
-      redoStack: redoStack ?? this.redoStack,
-    );
-  }
-
-  SudokuCell? get selectedCell =>
-      selectedIndex != null ? puzzle.cells[selectedIndex!] : null;
-
-  bool get canUndo => undoStack.isNotEmpty;
-  bool get canRedo => redoStack.isNotEmpty;
-  bool get hasHints => hintsRemaining > 0;
+  void set(Duration value) => state = value;
 }
 
-class GameAction {
-  final int cellIndex;
-  final int? previousValue;
-  final int? newValue;
-  final Set<int> previousNotes;
-  final Set<int> newNotes;
-  final bool wasError;
+final elapsedProvider =
+    NotifierProvider<ElapsedNotifier, Duration>(ElapsedNotifier.new);
 
-  GameAction({
-    required this.cellIndex,
-    this.previousValue,
-    this.newValue,
-    required this.previousNotes,
-    required this.newNotes,
-    this.wasError = false,
-  });
-}
+/// The resumable game, if any. Invalidated whenever the save slot changes.
+final savedGameProvider = Provider<SavedGame?>(
+  (ref) => ref.watch(storageServiceProvider).loadCurrentGame(),
+);
 
 class GameNotifier extends Notifier<GameState> {
-  late final StorageService _storage;
-  late final AudioService _audio;
-  late final HapticsService _haptics;
+  late StorageService _storage;
+  late AudioService _audio;
+  late HapticsService _haptics;
+
+  /// Board the current hint was paid for; reopening it there is free.
+  SudokuPuzzle? _paidHintBoard;
 
   @override
   GameState build() {
@@ -116,426 +51,390 @@ class GameNotifier extends Notifier<GameState> {
     return GameState(puzzle: SudokuPuzzle.empty());
   }
 
-  void newGame(Difficulty difficulty, {bool isDaily = false}) {
-    final puzzle = isDaily
-        ? SudokuGenerator.generateDailyChallenge()
-        : SudokuGenerator.generate(difficulty);
+  Duration get _elapsed => ref.read(elapsedProvider);
 
-    final hints = difficulty.maxHints;
+  void _setElapsed(Duration d) => ref.read(elapsedProvider.notifier).set(d);
 
+  // ── Lifecycle ─────────────────────────────────────────────
+
+  void newGame(Difficulty difficulty) =>
+      startPuzzle(SudokuGenerator.generate(difficulty));
+
+  void newDaily(DateTime date) =>
+      startPuzzle(SudokuGenerator.generateDailyChallenge(date: date));
+
+  void startPuzzle(SudokuPuzzle puzzle) {
+    _paidHintBoard = null;
+    _setElapsed(Duration.zero);
     state = GameState(
       puzzle: puzzle,
-      hintsRemaining: hints,
+      hintsRemaining: puzzle.difficulty.maxHints,
     );
-
-    _saveGame();
+    save();
   }
 
-  void resumeGame(SudokuPuzzle puzzle) {
-    final difficulty = puzzle.difficulty;
+  /// Restarts the current puzzle from its givens.
+  void restart() => startPuzzle(state.puzzle.cleared());
+
+  bool loadSavedGame() {
+    final saved = _storage.loadCurrentGame();
+    if (saved == null) return false;
+    _paidHintBoard = null;
+    _setElapsed(saved.elapsed);
     state = GameState(
-      puzzle: puzzle,
-      hintsRemaining: difficulty.maxHints,
+      puzzle: saved.puzzle,
+      mistakes: saved.mistakes,
+      moveCount: saved.moveCount,
+      hintsRemaining: saved.hintsRemaining,
+      hintsUsed: saved.hintsUsed,
+      invalidCells: _conflicts(saved.puzzle),
     );
+    return true;
   }
+
+  void pause() {
+    if (!state.isPlaying) return;
+    state = state.copyWith(status: GameStatus.paused, clearHint: true);
+    save();
+  }
+
+  void resume() {
+    if (state.status != GameStatus.paused) return;
+    state = state.copyWith(status: GameStatus.playing);
+  }
+
+  void tick() {
+    if (!state.isPlaying) return;
+    final next = _elapsed + const Duration(seconds: 1);
+    _setElapsed(next);
+    if (next.inSeconds % 10 == 0) save();
+  }
+
+  void save() {
+    if (state.status != GameStatus.playing &&
+        state.status != GameStatus.paused) {
+      return;
+    }
+    _storage.saveCurrentGame(SavedGame(
+      puzzle: state.puzzle,
+      elapsed: _elapsed,
+      mistakes: state.mistakes,
+      moveCount: state.moveCount,
+      hintsRemaining: state.hintsRemaining,
+      hintsUsed: state.hintsUsed,
+    ));
+    ref.invalidate(savedGameProvider);
+  }
+
+  void _clearSave() {
+    _storage.clearCurrentGame();
+    ref.invalidate(savedGameProvider);
+  }
+
+  // ── Input ─────────────────────────────────────────────────
 
   void selectCell(int index) {
-    if (state.status != GameStatus.playing) return;
+    if (!state.isPlaying) return;
     state = state.copyWith(selectedIndex: index);
     _haptics.selection();
   }
 
+  /// A tap on the board: selects, or places the active digit in digit-first
+  /// mode.
+  void tapCell(int index) {
+    selectCell(index);
+    final digit = state.activeDigit;
+    if (digit != null && ref.read(settingsProvider).digitFirst) {
+      enterNumber(digit);
+    }
+  }
+
+  /// A tap on the number pad.
+  void tapDigit(int number) {
+    if (!state.isPlaying) return;
+    if (!ref.read(settingsProvider).digitFirst) {
+      enterNumber(number);
+      return;
+    }
+    _haptics.selection();
+    state = state.activeDigit == number
+        ? state.copyWith(clearDigit: true)
+        : state.copyWith(activeDigit: number);
+  }
+
+  void moveSelection(int dRow, int dCol) {
+    if (!state.isPlaying) return;
+    final i = state.selectedIndex;
+    if (i == null) {
+      state = state.copyWith(selectedIndex: 40);
+      return;
+    }
+    final row = (i ~/ 9 + dRow + 9) % 9;
+    final col = (i % 9 + dCol + 9) % 9;
+    state = state.copyWith(selectedIndex: row * 9 + col);
+  }
+
   void toggleNotesMode() {
+    if (!state.isPlaying) return;
     state = state.copyWith(notesMode: !state.notesMode);
     _haptics.light();
   }
 
   void enterNumber(int number) {
-    if (state.status != GameStatus.playing) return;
-    if (state.selectedIndex == null) return;
-
-    final index = state.selectedIndex!;
+    final index = state.selectedIndex;
+    if (!state.isPlaying || index == null) return;
     final cell = state.puzzle.cells[index];
-    if (cell.isGiven) return;
+    if (cell.isLocked) return;
 
     if (state.notesMode) {
-      _toggleNote(index, number);
-      return;
-    }
-
-    _placeNumber(index, number);
-  }
-
-  void _toggleNote(int index, int number) {
-    final cell = state.puzzle.cells[index];
-    final newNotes = Set<int>.from(cell.notes);
-    if (newNotes.contains(number)) {
-      newNotes.remove(number);
+      if (cell.value != null) return;
+      final notes = cell.notes.toSet();
+      if (!notes.remove(number)) notes.add(number);
+      _apply({index: cell.copyWith(notes: notes)});
+      _feedback();
+    } else if (cell.userValue == number) {
+      // Entering the same digit again takes it back.
+      eraseCell();
     } else {
-      newNotes.add(number);
+      _place(index, number);
     }
-
-    final newCells = List<SudokuCell>.from(state.puzzle.cells);
-    newCells[index] = cell.copyWith(notes: newNotes);
-
-    final puzzle = SudokuPuzzle(
-      difficulty: state.puzzle.difficulty,
-      cells: newCells,
-      solution: state.puzzle.solution,
-      createdAt: state.puzzle.createdAt,
-      isDailyChallenge: state.puzzle.isDailyChallenge,
-      dailyDate: state.puzzle.dailyDate,
-    );
-
-    state = state.copyWith(puzzle: puzzle, moveCount: state.moveCount + 1);
-    _audio.playTap();
-    _haptics.light();
-    _saveGame();
   }
 
-  void _placeNumber(int index, int number) {
+  void eraseCell() {
+    final index = state.selectedIndex;
+    if (!state.isPlaying || index == null) return;
     final cell = state.puzzle.cells[index];
-    final previousValue = cell.userValue;
-    final previousNotes = Set<int>.from(cell.notes);
+    if (cell.isLocked || (cell.userValue == null && cell.notes.isEmpty)) return;
+    _apply({
+      index: cell.copyWith(clearUserValue: true, notes: {}, isError: false),
+    });
+    _feedback();
+  }
 
-    final newCells = List<SudokuCell>.from(state.puzzle.cells);
-    newCells[index] = cell.copyWith(
-      userValue: number,
-      notes: {},
-      isError: false,
-    );
+  /// Pencils in every candidate allowed by the current board.
+  void fillNotes() {
+    if (!state.isPlaying) return;
+    final changes = <int, SudokuCell>{};
+    HintEngine.candidates(state.puzzle, trustEntries: true)
+        .forEach((i, notes) {
+      final cell = state.puzzle.cells[i];
+      if (cell.notes.length != notes.length || !cell.notes.containsAll(notes)) {
+        changes[i] = cell.copyWith(notes: notes);
+      }
+    });
+    if (changes.isEmpty) return;
+    _apply(changes);
+    _feedback();
+  }
 
-    final puzzle = SudokuPuzzle(
-      difficulty: state.puzzle.difficulty,
-      cells: newCells,
-      solution: state.puzzle.solution,
-      createdAt: state.puzzle.createdAt,
-      isDailyChallenge: state.puzzle.isDailyChallenge,
-      dailyDate: state.puzzle.dailyDate,
-    );
-
+  void _place(int index, int number, {bool isHint = false}) {
     final settings = ref.read(settingsProvider);
-    bool isError = false;
+    final cells = state.puzzle.cells;
+    final wrong = settings.autoValidate &&
+        !isHint &&
+        number != state.puzzle.solutionAt(index);
 
-    if (settings.autoValidate) {
-      final row = index ~/ 9;
-      final col = index % 9;
-      isError = !SudokuValidator.isCellValid(puzzle, row, col);
-
-      if (isError) {
-        newCells[index] = newCells[index].copyWith(isError: true);
+    final changes = {
+      index: cells[index].copyWith(
+        userValue: number,
+        notes: {},
+        isError: wrong,
+        isHint: isHint,
+      ),
+    };
+    if (settings.autoRemoveNotes && !wrong) {
+      for (final p in HintEngine.peersOf(index)) {
+        if (!cells[p].notes.contains(number)) continue;
+        changes[p] =
+            cells[p].copyWith(notes: cells[p].notes.toSet()..remove(number));
       }
     }
+    _apply(changes);
 
-    final invalidIndices = SudokuValidator.getInvalidCellIndices(puzzle);
-
-    final action = GameAction(
-      cellIndex: index,
-      previousValue: previousValue,
-      newValue: number,
-      previousNotes: previousNotes,
-      newNotes: {},
-      wasError: isError,
-    );
-
-    final newMistakes = isError ? state.mistakes + 1 : state.mistakes;
-    final mistakeLimit = settings.mistakeLimit;
-    final newStatus = newMistakes >= mistakeLimit && mistakeLimit > 0
-        ? GameStatus.lost
-        : GameStatus.playing;
-
-    final completed = _checkCompletions(puzzle, index);
-
+    final completed = _completedUnits(state.puzzle, index);
+    final mistakes = state.mistakes + (wrong ? 1 : 0);
+    final lost =
+        wrong && settings.mistakeLimit > 0 && mistakes >= settings.mistakeLimit;
     state = state.copyWith(
-      puzzle: puzzle,
-      mistakes: newMistakes,
-      moveCount: state.moveCount + 1,
-      invalidCellIndices: invalidIndices,
-      completedRowColsBoxes: completed,
-      undoStack: [...state.undoStack, action],
-      redoStack: [],
-      status: newStatus,
+      mistakes: mistakes,
+      completedCells: completed,
+      completionTick: state.completionTick + (completed.isEmpty ? 0 : 1),
+      status: lost ? GameStatus.lost : null,
     );
 
-    if (isError) {
+    if (!lost && SudokuValidator.isPuzzleComplete(state.puzzle)) {
+      _win();
+      return;
+    }
+    if (lost) {
+      ref.read(statsProvider.notifier).recordLoss();
+      _clearSave();
+    } else {
+      save();
+    }
+
+    if (wrong) {
       _audio.playError();
       _haptics.error();
+    } else if (completed.isNotEmpty) {
+      _audio.playSuccess();
+      _haptics.success();
     } else {
       _audio.playTap();
       _haptics.light();
     }
-
-    if (completed.isNotEmpty) {
-      _audio.playSuccess();
-      _haptics.success();
-    }
-
-    if (SudokuValidator.isPuzzleComplete(puzzle)) {
-      state = state.copyWith(status: GameStatus.won);
-      _audio.playWin();
-      _haptics.success();
-      _recordWin();
-      _storage.clearCurrentGame();
-    } else {
-      _saveGame();
-    }
   }
 
-  List<int> _checkCompletions(SudokuPuzzle puzzle, int cellIndex) {
-    final completed = <int>[];
-    final row = cellIndex ~/ 9;
-    final col = cellIndex % 9;
-    final box = (row ~/ 3) * 3 + (col ~/ 3);
-
-    if (SudokuValidator.isRowComplete(puzzle, row)) {
-      completed.add(100 + row);
-    }
-    if (SudokuValidator.isColComplete(puzzle, col)) {
-      completed.add(200 + col);
-    }
-    if (SudokuValidator.isBoxComplete(puzzle, box)) {
-      completed.add(300 + box);
-    }
-
-    return completed;
-  }
-
-  void eraseCell() {
-    if (state.status != GameStatus.playing) return;
-    if (state.selectedIndex == null) return;
-
-    final index = state.selectedIndex!;
-    final cell = state.puzzle.cells[index];
-    if (cell.isGiven) return;
-    if (cell.userValue == null && cell.notes.isEmpty) return;
-
-    final previousValue = cell.userValue;
-    final previousNotes = Set<int>.from(cell.notes);
-
-    final newCells = List<SudokuCell>.from(state.puzzle.cells);
-    newCells[index] = cell.copyWith(
-      clearUserValue: true,
-      notes: {},
-      isError: false,
-    );
-
-    final puzzle = SudokuPuzzle(
-      difficulty: state.puzzle.difficulty,
-      cells: newCells,
-      solution: state.puzzle.solution,
-      createdAt: state.puzzle.createdAt,
-      isDailyChallenge: state.puzzle.isDailyChallenge,
-      dailyDate: state.puzzle.dailyDate,
-    );
-
-    final invalidIndices = SudokuValidator.getInvalidCellIndices(puzzle);
-
+  /// Applies cell changes as one undoable step.
+  void _apply(Map<int, SudokuCell> changes) {
     final action = GameAction(
-      cellIndex: index,
-      previousValue: previousValue,
-      newValue: null,
-      previousNotes: previousNotes,
-      newNotes: {},
+      {for (final i in changes.keys) i: state.puzzle.cells[i]},
+      changes,
     );
-
+    final puzzle = state.puzzle.withCells(changes);
     state = state.copyWith(
       puzzle: puzzle,
       moveCount: state.moveCount + 1,
-      invalidCellIndices: invalidIndices,
+      invalidCells: _conflicts(puzzle),
+      completedCells: const {},
       undoStack: [...state.undoStack, action],
-      redoStack: [],
+      redoStack: const [],
+      clearHint: true,
     );
+  }
 
+  void _feedback() {
     _audio.playTap();
     _haptics.light();
-    _saveGame();
+    save();
   }
 
   void undo() {
-    if (state.undoStack.isEmpty) return;
-
+    if (!state.isPlaying || !state.canUndo) return;
     final action = state.undoStack.last;
-    final cell = state.puzzle.cells[action.cellIndex];
-
-    final newCells = List<SudokuCell>.from(state.puzzle.cells);
-    newCells[action.cellIndex] = cell.copyWith(
-      userValue: action.previousValue,
-      notes: action.previousNotes,
-      isError: false,
-      clearUserValue: action.previousValue == null,
+    _restore(
+      action.before,
+      action.focusIndex,
+      undo: state.undoStack.sublist(0, state.undoStack.length - 1),
+      redo: [...state.redoStack, action],
     );
-
-    final puzzle = SudokuPuzzle(
-      difficulty: state.puzzle.difficulty,
-      cells: newCells,
-      solution: state.puzzle.solution,
-      createdAt: state.puzzle.createdAt,
-      isDailyChallenge: state.puzzle.isDailyChallenge,
-      dailyDate: state.puzzle.dailyDate,
-    );
-
-    final invalidIndices = SudokuValidator.getInvalidCellIndices(puzzle);
-
-    state = state.copyWith(
-      puzzle: puzzle,
-      undoStack: state.undoStack.sublist(0, state.undoStack.length - 1),
-      redoStack: [...state.redoStack, action],
-      invalidCellIndices: invalidIndices,
-      selectedIndex: action.cellIndex,
-    );
-
-    _haptics.light();
-    _saveGame();
   }
 
   void redo() {
-    if (state.redoStack.isEmpty) return;
-
+    if (!state.isPlaying || !state.canRedo) return;
     final action = state.redoStack.last;
-    final cell = state.puzzle.cells[action.cellIndex];
-
-    final newCells = List<SudokuCell>.from(state.puzzle.cells);
-    newCells[action.cellIndex] = cell.copyWith(
-      userValue: action.newValue,
-      notes: action.newNotes,
-      isError: action.wasError,
-      clearUserValue: action.newValue == null,
+    _restore(
+      action.after,
+      action.focusIndex,
+      undo: [...state.undoStack, action],
+      redo: state.redoStack.sublist(0, state.redoStack.length - 1),
     );
+  }
 
-    final puzzle = SudokuPuzzle(
-      difficulty: state.puzzle.difficulty,
-      cells: newCells,
-      solution: state.puzzle.solution,
-      createdAt: state.puzzle.createdAt,
-      isDailyChallenge: state.puzzle.isDailyChallenge,
-      dailyDate: state.puzzle.dailyDate,
-    );
-
-    final invalidIndices = SudokuValidator.getInvalidCellIndices(puzzle);
-
+  void _restore(
+    Map<int, SudokuCell> cells,
+    int focus, {
+    required List<GameAction> undo,
+    required List<GameAction> redo,
+  }) {
+    final puzzle = state.puzzle.withCells(cells);
     state = state.copyWith(
       puzzle: puzzle,
-      redoStack: state.redoStack.sublist(0, state.redoStack.length - 1),
-      undoStack: [...state.undoStack, action],
-      invalidCellIndices: invalidIndices,
-      selectedIndex: action.cellIndex,
+      invalidCells: _conflicts(puzzle),
+      completedCells: const {},
+      selectedIndex: focus,
+      undoStack: undo,
+      redoStack: redo,
+      clearHint: true,
     );
-
     _haptics.light();
-    _saveGame();
+    save();
   }
 
-  void useHint() {
-    if (state.hintsRemaining <= 0) return;
-    if (state.selectedIndex == null) return;
+  // ── Hints ─────────────────────────────────────────────────
 
-    final index = state.selectedIndex!;
-    final cell = state.puzzle.cells[index];
-    if (cell.isGiven) return;
+  /// Opens an explained hint. Costs one hint unless this exact board's hint
+  /// was already paid for.
+  void requestHint() {
+    if (!state.isPlaying || state.hint != null) return;
+    final paid = identical(_paidHintBoard, state.puzzle);
+    if (!paid && state.hintsRemaining <= 0) return;
+    final hint = HintEngine.find(state.puzzle);
+    if (hint == null) return;
 
-    final row = index ~/ 9;
-    final col = index % 9;
-    final correctValue = state.puzzle.solution[row][col];
-
-    final previousValue = cell.userValue;
-    final previousNotes = Set<int>.from(cell.notes);
-
-    final newCells = List<SudokuCell>.from(state.puzzle.cells);
-    newCells[index] = SudokuCell(
-      row: row,
-      col: col,
-      givenValue: correctValue,
-      userValue: null,
-      notes: {},
-      isError: false,
-    );
-
-    final puzzle = SudokuPuzzle(
-      difficulty: state.puzzle.difficulty,
-      cells: newCells,
-      solution: state.puzzle.solution,
-      createdAt: state.puzzle.createdAt,
-      isDailyChallenge: state.puzzle.isDailyChallenge,
-      dailyDate: state.puzzle.dailyDate,
-    );
-
-    final invalidIndices = SudokuValidator.getInvalidCellIndices(puzzle);
-    final completed = _checkCompletions(puzzle, index);
-
-    final action = GameAction(
-      cellIndex: index,
-      previousValue: previousValue,
-      newValue: correctValue,
-      previousNotes: previousNotes,
-      newNotes: {},
-    );
-
+    _paidHintBoard = state.puzzle;
     state = state.copyWith(
-      puzzle: puzzle,
-      hintsRemaining: state.hintsRemaining - 1,
-      hintsUsed: state.hintsUsed + 1,
-      moveCount: state.moveCount + 1,
-      invalidCellIndices: invalidIndices,
-      completedRowColsBoxes: completed,
-      undoStack: [...state.undoStack, action],
-      redoStack: [],
+      hint: hint,
+      selectedIndex: hint.cell,
+      hintsRemaining: paid ? null : state.hintsRemaining - 1,
+      hintsUsed: paid ? null : state.hintsUsed + 1,
     );
+    _haptics.medium();
+    save();
+  }
 
-    _audio.playSuccess();
-    _haptics.success();
+  void dismissHint() => state = state.copyWith(clearHint: true);
 
-    if (SudokuValidator.isPuzzleComplete(puzzle)) {
-      state = state.copyWith(status: GameStatus.won);
-      _audio.playWin();
-      _recordWin();
-      _storage.clearCurrentGame();
-    } else {
-      _saveGame();
+  void applyHint() {
+    final hint = state.hint;
+    if (hint == null || !state.isPlaying) return;
+    _place(hint.cell, hint.value, isHint: true);
+  }
+
+  // ── Results ───────────────────────────────────────────────
+
+  static Set<int> _conflicts(SudokuPuzzle puzzle) =>
+      SudokuValidator.getInvalidCellIndices(puzzle).toSet();
+
+  static Set<int> _completedUnits(SudokuPuzzle puzzle, int index) {
+    final done = <int>{};
+    for (final unit in HintEngine.units) {
+      if (!unit.cells.contains(index)) continue;
+      final values = unit.cells.map((i) => puzzle.cells[i].value).toSet();
+      if (values.length == 9 && !values.contains(null)) done.addAll(unit.cells);
     }
+    return done;
   }
 
-  void updateTimer(Duration elapsed) {
-    state = state.copyWith(elapsedTime: elapsed);
-  }
+  void _win() {
+    final puzzle = state.puzzle;
+    final statsNotifier = ref.read(statsProvider.notifier);
+    final before = statsNotifier.getSummary();
+    final unlockedBefore = achievementsFor(ref.read(statsProvider), before)
+        .where((a) => a.unlocked)
+        .map((a) => a.id)
+        .toSet();
 
-  void _saveGame() {
-    if (state.status == GameStatus.playing) {
-      _storage.saveCurrentGame(state.puzzle);
-    }
-  }
-
-  void _recordWin() {
     final stats = GameStats(
-      difficulty: state.puzzle.difficulty,
-      timeElapsed: state.elapsedTime,
+      difficulty: puzzle.difficulty,
+      timeElapsed: _elapsed,
       mistakes: state.mistakes,
       hintsUsed: state.hintsUsed,
       completedAt: DateTime.now(),
-      isDailyChallenge: state.puzzle.isDailyChallenge,
+      isDailyChallenge: puzzle.isDailyChallenge,
+      dailyDate: puzzle.dailyDate,
     );
-
-    ref.read(statsProvider.notifier).addGameStats(stats);
-
-    if (state.puzzle.isDailyChallenge && state.puzzle.dailyDate != null) {
-      final dateKey = state.puzzle.dailyDate!.toIso8601String().substring(0, 10);
-      _storage.setDailyCompleted(dateKey, true);
-      _storage.setLastDailyDate(dateKey);
+    if (puzzle.isDailyChallenge && puzzle.dailyDate != null) {
+      _storage.setDailyCompleted(dateKey(puzzle.dailyDate!), true);
     }
-  }
+    statsNotifier.addGameStats(stats);
+    _clearSave();
 
-  bool hasSavedGame() {
-    return _storage.loadCurrentGame() != null;
-  }
-
-  void loadSavedGame() {
-    final puzzle = _storage.loadCurrentGame();
-    if (puzzle != null) {
-      resumeGame(puzzle);
-    }
-  }
-
-  void clearSelection() {
-    state = state.copyWith(clearSelection: true);
+    final best = before.bestTimes[puzzle.difficulty];
+    final unlocked =
+        achievementsFor(ref.read(statsProvider), statsNotifier.getSummary())
+            .where((a) => a.unlocked && !unlockedBefore.contains(a.id))
+            .toList();
+    state = state.copyWith(
+      status: GameStatus.won,
+      result: WinResult(
+        stats: stats,
+        isNewBest: best == null || stats.timeElapsed < best,
+        unlocked: unlocked,
+      ),
+    );
+    _audio.playWin();
+    _haptics.success();
   }
 }
 

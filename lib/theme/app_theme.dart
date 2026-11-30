@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../models/difficulty.dart';
 import 'app_colors.dart';
+import 'app_palette.dart';
 import 'app_tokens.dart';
 
 /// The app's custom design system. Built on Material 3 primitives but stripped
@@ -53,6 +55,10 @@ class AppTheme {
     );
 
     return t.copyWith(
+      bodyLarge: t.bodyLarge?.copyWith(letterSpacing: 0),
+      bodyMedium: t.bodyMedium?.copyWith(letterSpacing: 0),
+      bodySmall: t.bodySmall?.copyWith(letterSpacing: 0),
+      labelMedium: t.labelMedium?.copyWith(letterSpacing: 0),
       displayLarge:
           t.displayLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -1.0),
       displayMedium:
@@ -74,9 +80,9 @@ class AppTheme {
     );
   }
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData build(Brightness brightness, AppPalette palette) {
     final isLight = brightness == Brightness.light;
-    final primary = isLight ? AppColors.lightPrimary : AppColors.darkPrimary;
+    final primary = palette.accent(brightness);
     final surface = isLight ? AppColors.lightSurface : AppColors.darkSurface;
     final background =
         isLight ? AppColors.lightBackground : AppColors.darkBackground;
@@ -88,6 +94,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      extensions: [BoardColors.of(palette, brightness, surface)],
       brightness: brightness,
       fontFamily: fontFamily,
       scaffoldBackgroundColor: background,
@@ -99,11 +106,14 @@ class AppTheme {
         brightness: brightness,
         primary: primary,
         onPrimary: isLight ? Colors.white : AppColors.darkBackground,
-        primaryContainer: isLight
-            ? AppColors.lightPrimaryContainer
-            : AppColors.darkPrimaryContainer,
+        primaryContainer:
+            Color.lerp(surface, primary, isLight ? 0.13 : 0.24)!,
         onPrimaryContainer: text,
-        secondary: isLight ? AppColors.lightSecondary : AppColors.darkSecondary,
+        secondary: primary,
+        // Selected chips and segments follow the palette.
+        secondaryContainer:
+            Color.lerp(surface, primary, isLight ? 0.16 : 0.28)!,
+        onSecondaryContainer: text,
         onSecondary: isLight ? Colors.white : AppColors.darkBackground,
         surface: surface,
         onSurface: text,
@@ -113,7 +123,7 @@ class AppTheme {
         outline: isLight ? AppColors.lightBorder : AppColors.darkBorder,
         outlineVariant: isLight ? AppColors.lightDivider : AppColors.darkDivider,
         error: error,
-        onError: Colors.white,
+        onError: isLight ? Colors.white : AppColors.darkBackground,
         errorContainer:
             isLight ? AppColors.lightErrorContainer : AppColors.darkErrorContainer,
         onErrorContainer: error,
@@ -143,6 +153,13 @@ class AppTheme {
           shape: RoundedRectangleBorder(borderRadius: AppRadius.brMd),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           textStyle: _font(16, FontWeight.w700, -0.2, Colors.white),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.brMd),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          textStyle: _font(15, FontWeight.w700, -0.1, Colors.white),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -177,7 +194,7 @@ class AppTheme {
         thumbColor: WidgetStateProperty.all(Colors.white),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return primary;
-          return isLight ? AppColors.lightBorder : AppColors.darkBorder;
+          return isLight ? const Color(0xFF8D96A8) : const Color(0xFF5A6377);
         }),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
@@ -214,8 +231,8 @@ class AppTheme {
     );
   }
 
-  static ThemeData get light => _build(Brightness.light);
-  static ThemeData get dark => _build(Brightness.dark);
+  static ThemeData get light => build(Brightness.light, AppPalette.glacier);
+  static ThemeData get dark => build(Brightness.dark, AppPalette.glacier);
 
   // ── Brightness-based accessors used by grid & cell widgets ───────────────
   static bool _isLight(Brightness b) => b == Brightness.light;
@@ -246,23 +263,11 @@ class AppTheme {
   static Color gridThinDivider(Brightness b) =>
       _isLight(b) ? AppColors.lightGridThin : AppColors.darkGridThin;
 
-  static Color selectedCellColor(Brightness b) =>
-      _isLight(b) ? AppColors.lightSelectedCell : AppColors.darkSelectedCell;
-
-  static Color sameNumberCellColor(Brightness b) =>
-      _isLight(b) ? AppColors.lightSameNumberCell : AppColors.darkSameNumberCell;
-
-  static Color peerCellColor(Brightness b) =>
-      _isLight(b) ? AppColors.lightPeerCell : AppColors.darkPeerCell;
-
   static Color errorCellColor(Brightness b) =>
       _isLight(b) ? AppColors.lightErrorContainer : AppColors.darkErrorContainer;
 
   static Color givenNumberColor(Brightness b) =>
       _isLight(b) ? AppColors.lightGivenNumber : AppColors.darkGivenNumber;
-
-  static Color userNumberColor(Brightness b) =>
-      _isLight(b) ? AppColors.lightUserNumber : AppColors.darkUserNumber;
 
   static Color noteNumberColor(Brightness b) =>
       _isLight(b) ? AppColors.lightNoteNumber : AppColors.darkNoteNumber;
@@ -272,4 +277,15 @@ class AppTheme {
 
   static Color successColor(Brightness b) =>
       _isLight(b) ? AppColors.lightSuccess : AppColors.darkSuccess;
+
+  /// Difficulty hue that stays readable on the theme's surfaces.
+  static Color difficulty(Difficulty d, Brightness b) {
+    final base = switch (d) {
+      Difficulty.easy => AppColors.diffEasy,
+      Difficulty.medium => AppColors.diffMedium,
+      Difficulty.hard => AppColors.diffHard,
+      Difficulty.expert => AppColors.diffExpert,
+    };
+    return _isLight(b) ? base : Color.lerp(base, Colors.white, 0.45)!;
+  }
 }

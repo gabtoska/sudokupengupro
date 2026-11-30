@@ -1,498 +1,517 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
+import '../logic/streaks.dart';
 import '../models/difficulty.dart';
+import '../models/saved_game.dart';
 import '../providers/game_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/stats_provider.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
-import '../widgets/gradient_background.dart';
+import '../theme/layout.dart';
+import '../utils/format.dart';
+import '../widgets/mini_board.dart';
 import '../widgets/penguin_logo.dart';
 import '../widgets/pressable.dart';
-import 'game_screen.dart';
-import 'settings_screen.dart';
-import 'stats_screen.dart';
-
-const _difficultyColors = {
-  Difficulty.easy: AppColors.diffEasy,
-  Difficulty.medium: AppColors.diffMedium,
-  Difficulty.hard: AppColors.diffHard,
-  Difficulty.expert: AppColors.diffExpert,
-};
+import 'game_launcher.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  void _openGame(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const GameScreen()),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(settingsProvider);
-    ref.watch(statsProvider); // rebuild when stats change
+    ref.watch(statsProvider);
     final summary = ref.read(statsProvider.notifier).getSummary();
-    final gameNotifier = ref.read(gameProvider.notifier);
-    final storage = ref.read(storageServiceProvider);
-    final theme = Theme.of(context);
+    final saved = ref.watch(savedGameProvider);
+    final preferred =
+        ref.watch(settingsProvider.select((s) => s.defaultDifficulty));
 
-    final hasSavedGame = storage.loadCurrentGame() != null;
-    final dateKey = DateTime.now().toIso8601String().substring(0, 10);
-    final dailyDone = storage.isDailyCompleted(dateKey);
+    final hero = saved != null
+        ? _ContinueCard(saved: saved)
+        : _QuickPlayCard(difficulty: preferred);
+    final daily = _DailyCard(streak: summary.currentStreak);
+    final levels = TileGrid(
+      minTileWidth: 138,
+      children: [
+        for (final d in Difficulty.values)
+          _DifficultyTile(
+            difficulty: d,
+            best: summary.bestTimes[d],
+            preferred: d == preferred,
+          ),
+      ],
+    );
 
-    return GradientScaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.xl),
-          child: Column(
+    final wide = MediaQuery.sizeOf(context).width >= AppLayout.twoColumns;
+    final sections = <Widget>[
+      const _Header(),
+      const SizedBox(height: AppSpacing.lg),
+      if (wide)
+        IntrinsicHeight(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Header(
-                isDark: settings.isDarkMode,
-                onToggleTheme: () =>
-                    ref.read(settingsProvider.notifier).toggleDarkMode(),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              const Center(child: PenguinLogo(size: 156, animated: true)),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Ready to solve?',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppTheme.textSecondary(theme.brightness),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              if (hasSavedGame) ...[
-                _ResumeCard(
-                  onResume: () {
-                    gameNotifier.loadSavedGame();
-                    _openGame(context);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-              _DailyChallengeCard(
-                isCompleted: dailyDone,
-                onTap: dailyDone
-                    ? null
-                    : () {
-                        gameNotifier.newGame(Difficulty.easy, isDaily: true);
-                        _openGame(context);
-                      },
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              _SectionLabel('New Game'),
-              const SizedBox(height: AppSpacing.sm),
-              ...Difficulty.values.map(
-                (d) => Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: _DifficultyCard(
-                    difficulty: d,
-                    bestTime: summary.bestTimes[d],
-                    onTap: () {
-                      gameNotifier.newGame(d);
-                      _openGame(context);
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Expanded(
-                    child: _MenuButton(
-                      icon: Icons.insights_rounded,
-                      label: 'Stats',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const StatsScreen()),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: _MenuButton(
-                      icon: Icons.tune_rounded,
-                      label: 'Settings',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) => const SettingsScreen()),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (summary.totalGames > 0) ...[
-                const SizedBox(height: AppSpacing.xl),
-                Text(
-                  '${summary.totalGames} games played  ·  '
-                  '${summary.currentStreak} day streak',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppTheme.textTertiary(theme.brightness),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+              Expanded(flex: 6, child: hero),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(flex: 5, child: daily),
             ],
           ),
-        ),
-      ),
+        )
+      else ...[
+        hero,
+        const SizedBox(height: AppSpacing.sm),
+        daily,
+      ],
+      const SectionTitle('New game'),
+      levels,
+    ];
+
+    return PageBody(
+      children: reduceMotion(context)
+          ? sections
+          : sections
+              .animate(interval: 50.ms)
+              .fadeIn(duration: 260.ms)
+              .moveY(begin: 12, curve: Curves.easeOutCubic),
     );
   }
 }
 
-class _Header extends StatelessWidget {
-  final bool isDark;
-  final VoidCallback onToggleTheme;
-
-  const _Header({required this.isDark, required this.onToggleTheme});
+class _Header extends ConsumerWidget {
+  const _Header();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final b = theme.brightness;
+    final hour = DateTime.now().hour;
+    final greeting = hour < 5
+        ? 'Up late?'
+        : hour < 12
+            ? 'Good morning'
+            : hour < 18
+                ? 'Good afternoon'
+                : 'Good evening';
+    final dark = b == Brightness.dark;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Sudoku',
-                style: theme.textTheme.headlineLarge?.copyWith(height: 1.05),
+                greeting,
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(color: AppTheme.textSecondary(b)),
               ),
-              ShaderMask(
-                shaderCallback: (bounds) =>
-                    AppGradients.accent.createShader(bounds),
-                child: Text(
-                  'Pingu Pro',
-                  style: theme.textTheme.headlineLarge
-                      ?.copyWith(height: 1.05, color: Colors.white),
+              Text.rich(
+                TextSpan(
+                  text: 'Sudoku ',
+                  children: [
+                    TextSpan(
+                      text: 'Pingu Pro',
+                      style: TextStyle(color: theme.colorScheme.primary),
+                    ),
+                  ],
                 ),
+                style: theme.textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
             ],
           ),
         ),
-        Pressable(
-          onTap: onToggleTheme,
-          pressedScale: 0.88,
-          child: Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: AppTheme.surface(theme.brightness),
-              shape: BoxShape.circle,
-              border:
-                  Border.all(color: AppTheme.border(theme.brightness), width: 1),
-              boxShadow: AppShadows.soft(theme.brightness),
-            ),
-            child: AnimatedSwitcher(
-              duration: AppDurations.medium,
-              transitionBuilder: (child, anim) =>
-                  RotationTransition(turns: anim, child: child),
-              child: Icon(
-                isDark
-                    ? Icons.light_mode_rounded
-                    : Icons.dark_mode_rounded,
-                key: ValueKey(isDark),
-                size: 22,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
+        CircleIconButton(
+          icon: dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+          tooltip: dark ? 'Use light theme' : 'Use dark theme',
+          onTap: () => ref.read(settingsProvider.notifier).update((s) =>
+              s.copyWith(themeMode: dark ? ThemeMode.light : ThemeMode.dark)),
         ),
       ],
     );
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  final String text;
-  const _SectionLabel(this.text);
+/// The accent-filled card at the top of home.
+class _HeroCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String action;
+  final Widget art;
+  final double? progress;
+  final VoidCallback onTap;
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 2, bottom: 2),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-      ),
-    );
-  }
-}
-
-/// A colored, gradient-filled rounded icon tile used as card leading art.
-class _IconTile extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final double size;
-
-  const _IconTile({required this.icon, required this.color, this.size = 48});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: AppGradients.forColor(color),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        boxShadow: AppShadows.glow(color, opacity: 0.32),
-      ),
-      child: Icon(icon, color: Colors.white, size: size * 0.5),
-    );
-  }
-}
-
-class _ResumeCard extends StatelessWidget {
-  final VoidCallback onResume;
-  const _ResumeCard({required this.onResume});
+  const _HeroCard({
+    required this.title,
+    required this.subtitle,
+    required this.action,
+    required this.art,
+    required this.onTap,
+    this.progress,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Pressable(
-      onTap: onResume,
-      pressedScale: 0.98,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          gradient: AppGradients.accent,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          boxShadow: AppShadows.glow(theme.colorScheme.primary, opacity: 0.4),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.22),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: const Icon(Icons.play_arrow_rounded,
-                  color: Colors.white, size: 28),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Continue Game',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Pick up where you left off',
-                    style: TextStyle(
-                      color: Color(0xE6FFFFFF),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.white),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DailyChallengeCard extends StatelessWidget {
-  final bool isCompleted;
-  final VoidCallback? onTap;
-
-  const _DailyChallengeCard({required this.isCompleted, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dateStr = DateFormat('MMMM d').format(DateTime.now());
-    final brightness = theme.brightness;
-
-    return Pressable(
+    final ink = theme.colorScheme.onPrimary;
+    final accent = theme.colorScheme.primary;
+    return AppCard(
       onTap: onTap,
-      pressedScale: 0.98,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: AppTheme.surface(brightness),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: isCompleted
-                ? AppTheme.border(brightness)
-                : AppColors.brandAmber.withValues(alpha: 0.4),
-            width: 1,
+      radius: AppRadius.xl,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      // Dark theme uses a flat accent: shading it would cost text contrast.
+      gradient: theme.brightness == Brightness.light
+          ? AppGradients.accent(accent)
+          : LinearGradient(colors: [accent, accent]),
+      semanticLabel: '$action. $title, $subtitle',
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.headlineSmall?.copyWith(color: ink),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: ink,
+                        fontWeight: FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              art,
+            ],
           ),
-          boxShadow: AppShadows.card(brightness),
-        ),
-        child: Row(
-          children: [
-            _IconTile(
-              icon: isCompleted
-                  ? Icons.check_circle_rounded
-                  : Icons.today_rounded,
-              color: isCompleted ? AppColors.brandMint : AppColors.brandAmber,
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Daily Challenge',
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    isCompleted ? 'Completed today · nice!' : dateStr,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppTheme.textSecondary(brightness),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+          const SizedBox(height: AppSpacing.md),
+          if (progress != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                color: ink,
+                backgroundColor: ink.withValues(alpha: 0.25),
               ),
             ),
-            if (!isCompleted)
-              Icon(Icons.chevron_right_rounded,
-                  color: AppTheme.textTertiary(brightness)),
+            const SizedBox(height: AppSpacing.md),
           ],
-        ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: BoxDecoration(
+              color: ink,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.play_arrow_rounded, size: 20, color: accent),
+                const SizedBox(width: 6),
+                Text(
+                  action,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _DifficultyCard extends StatelessWidget {
+class _ContinueCard extends ConsumerWidget {
+  final SavedGame saved;
+
+  const _ContinueCard({required this.saved});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = saved.puzzle;
+    return _HeroCard(
+      title: p.isDailyChallenge
+          ? 'Daily · ${p.difficulty.label}'
+          : '${p.difficulty.label} game',
+      subtitle: '${(p.progress * 100).floor()}% done  ·  '
+          '${formatClock(saved.elapsed)}',
+      action: 'Continue',
+      progress: p.progress,
+      onTap: () => continueGame(context, ref),
+      art: MiniBoard(
+        puzzle: p,
+        size: 84,
+        color: Theme.of(context).colorScheme.onPrimary,
+      ),
+    );
+  }
+}
+
+class _QuickPlayCard extends ConsumerWidget {
   final Difficulty difficulty;
-  final Duration? bestTime;
-  final VoidCallback onTap;
 
-  const _DifficultyCard({
-    required this.difficulty,
-    this.bestTime,
-    required this.onTap,
-  });
+  const _QuickPlayCard({required this.difficulty});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _HeroCard(
+      title: 'Ready to solve?',
+      subtitle: 'A fresh ${difficulty.label} puzzle is waiting',
+      action: 'Play ${difficulty.label}',
+      onTap: () => playDifficulty(context, ref, difficulty),
+      art: const ExcludeSemantics(
+        child: PenguinLogo(size: 108, animated: true),
+      ),
+    );
+  }
+}
+
+class _DailyCard extends ConsumerWidget {
+  final int streak;
+
+  const _DailyCard({required this.streak});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final b = theme.brightness;
+    final storage = ref.watch(storageServiceProvider);
+    final today = DateTime.now();
+    final done = storage.isDailyCompleted(dateKey(today));
+    return AppCard(
+      radius: AppRadius.xl,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      onTap: done ? null : () => playDaily(context, ref, today),
+      semanticLabel: done
+          ? null
+          : "Play today's daily challenge. ${plural(streak, 'day')} streak",
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Daily challenge', style: theme.textTheme.titleLarge),
+                    const SizedBox(height: 2),
+                    Text(
+                      done
+                          ? 'Solved. See you tomorrow!'
+                          : DateFormat('EEEE, MMMM d').format(today),
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: AppTheme.textSecondary(b)),
+                    ),
+                  ],
+                ),
+              ),
+              _StreakPill(streak: streak),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 6; i >= 0; i--)
+                _DayDot(
+                  date: DateTime(today.year, today.month, today.day - i),
+                  isToday: i == 0,
+                  done: storage.isDailyCompleted(dateKey(
+                      DateTime(today.year, today.month, today.day - i))),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StreakPill extends StatelessWidget {
+  final int streak;
+
+  const _StreakPill({required this.streak});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final brightness = theme.brightness;
-    final color = _difficultyColors[difficulty]!;
-
-    return Pressable(
-      onTap: onTap,
-      pressedScale: 0.98,
+    final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFFFC878) : const Color(0xFF7A4300);
+    return Semantics(
+      label: '${plural(streak, 'day')} streak',
+      excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm + 2),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: AppTheme.surface(brightness),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: AppTheme.border(brightness), width: 1),
-          boxShadow: AppShadows.soft(brightness),
+          color: dark ? const Color(0xFF3A2C17) : const Color(0xFFFFE9C7),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _IconTile(icon: Icons.grid_view_rounded, color: color, size: 46),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    difficulty.label,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    bestTime != null
-                        ? 'Best  ${_formatDuration(bestTime!)}'
-                        : '${difficulty.cellsToRemove} empty cells',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppTheme.textSecondary(brightness),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.arrow_forward_rounded, size: 16, color: color),
+            Icon(Icons.local_fire_department_rounded, size: 18, color: ink),
+            const SizedBox(width: 4),
+            Text(
+              '$streak',
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w800, color: ink),
             ),
           ],
         ),
       ),
     );
   }
-
-  String _formatDuration(Duration d) => '${d.inMinutes}m ${d.inSeconds % 60}s';
 }
 
-class _MenuButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+class _DayDot extends StatelessWidget {
+  final DateTime date;
+  final bool isToday;
+  final bool done;
 
-  const _MenuButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
+  const _DayDot({
+    required this.date,
+    required this.isToday,
+    required this.done,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final brightness = theme.brightness;
-    return Pressable(
-      onTap: onTap,
-      pressedScale: 0.96,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-        decoration: BoxDecoration(
-          color: AppTheme.surface(brightness),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: AppTheme.border(brightness), width: 1),
-          boxShadow: AppShadows.soft(brightness),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, size: 26, color: theme.colorScheme.primary),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w600),
+    final b = theme.brightness;
+    final accent = theme.colorScheme.primary;
+    return Semantics(
+      label: '${DateFormat('EEEE').format(date)}, '
+          '${done ? 'solved' : 'not solved'}',
+      excludeSemantics: true,
+      child: Column(
+        children: [
+          Text(
+            DateFormat('EEEEE').format(date),
+            textScaler: TextScaler.noScaling,
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+              color: isToday ? accent : AppTheme.textSecondary(b),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: done ? accent : AppTheme.surfaceAlt(b),
+              border: Border.all(
+                color: done || isToday ? accent : AppTheme.border(b),
+                width: isToday ? 2 : 1,
+              ),
+            ),
+            child: done
+                ? Icon(Icons.check_rounded,
+                    size: 18, color: theme.colorScheme.onPrimary)
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DifficultyTile extends ConsumerWidget {
+  final Difficulty difficulty;
+  final Duration? best;
+  final bool preferred;
+
+  const _DifficultyTile({
+    required this.difficulty,
+    required this.best,
+    required this.preferred,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final b = theme.brightness;
+    final color = AppTheme.difficulty(difficulty, b);
+    final detail = best == null ? 'Not solved' : 'Best ${formatClock(best!)}';
+    return AppCard(
+      onTap: () => playDifficulty(context, ref, difficulty),
+      semanticLabel: 'New ${difficulty.label} game. $detail',
+      borderColor: preferred ? color : null,
+      child: Row(
+        children: [
+          DifficultyBars(difficulty: difficulty),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+          FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(difficulty.label,
+                      style: theme.textTheme.titleMedium),
+                ),
+          const SizedBox(height: 2),
+          Text(
+            detail,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: AppTheme.textSecondary(b)),
+          ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Four rising bars, filled up to the difficulty level, so levels differ by
+/// shape as well as color.
+class DifficultyBars extends StatelessWidget {
+  final Difficulty difficulty;
+  final double height;
+
+  const DifficultyBars({super.key, required this.difficulty, this.height = 26});
+
+  @override
+  Widget build(BuildContext context) {
+    final b = Theme.of(context).brightness;
+    final color = AppTheme.difficulty(difficulty, b);
+    return ExcludeSemantics(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < 4; i++)
+            Container(
+              width: height * 0.26,
+              height: height * (0.4 + 0.2 * i),
+              margin: EdgeInsets.only(right: height * 0.14),
+              decoration: BoxDecoration(
+                color: i <= difficulty.index ? color : AppTheme.border(b),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+        ],
       ),
     );
   }
