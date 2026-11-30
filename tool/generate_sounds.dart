@@ -1,5 +1,4 @@
-// Synthesizes every sound in assets/audio, so the app ships no third-party
-// audio. Run from the project root: dart run tool/generate_sounds.dart
+// Synthesizes the sound effects in assets/audio. Run from the project root: dart run tool/generate_sounds.dart
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -10,37 +9,20 @@ double hz(int midi) => 440.0 * pow(2, (midi - 69) / 12);
 
 Float64List silence(double seconds) => Float64List((seconds * rate).round());
 
-/// Adds a soft bell-like note at [at] seconds. Wraps past the end when [loop].
+/// Adds a soft bell-like note at [at] seconds.
 void note(Float64List out, double at, int midi, double length,
-    {double gain = 0.3, double attack = 0.005, bool loop = false}) {
+    {double gain = 0.3, double attack = 0.005}) {
   final f = hz(midi);
   final start = (at * rate).round();
   final n = (length * rate).round();
   for (var i = 0; i < n; i++) {
-    var k = start + i;
-    if (k >= out.length) {
-      if (!loop) return;
-      k %= out.length;
-    }
+    final k = start + i;
+    if (k >= out.length) return;
     final t = i / rate;
     final rise = min(1.0, t / attack);
     final fall = pow(1 - i / n, 2.2);
     final w = 2 * pi * f * t;
     out[k] += gain * rise * fall * (sin(w) + 0.22 * sin(2 * w) * exp(-6 * t));
-  }
-}
-
-/// A sustained pad that fades in and out, for the music loop.
-void pad(Float64List out, double at, int midi, double length, double gain) {
-  final f = hz(midi);
-  final start = (at * rate).round();
-  final n = (length * rate).round();
-  for (var i = 0; i < n; i++) {
-    final t = i / rate;
-    final swell = pow(sin(pi * i / n), 1.2);
-    out[(start + i) % out.length] += gain *
-        swell *
-        (sin(2 * pi * f * t) + 0.6 * sin(2 * pi * f * 1.003 * t));
   }
 }
 
@@ -99,24 +81,4 @@ void main() {
     note(win, 0.6, n, 1.6, gain: 0.15);
   }
   save('win', win);
-
-  // Four slow chords of four seconds, wrapping so the loop has no seam.
-  final loop = silence(16);
-  final chords = [
-    [48, 55, 59, 64],
-    [45, 52, 55, 60],
-    [41, 48, 52, 57],
-    [43, 50, 53, 59],
-  ];
-  final random = Random(4);
-  for (final (c, chord) in chords.indexed) {
-    for (final n in chord) {
-      pad(loop, c * 4.0, n, 6, 0.05);
-    }
-    for (var k = 0; k < 3; k++) {
-      note(loop, c * 4 + k * 1.25 + 0.4, chord[1 + random.nextInt(3)] + 12, 2.4,
-          gain: 0.07, attack: 0.02, loop: true);
-    }
-  }
-  save('background_loop', loop);
 }

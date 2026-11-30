@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show ThemeMode;
 
 import '../theme/app_palette.dart';
 import 'difficulty.dart';
+import 'music_track.dart';
 
 class AppSettings {
   final ThemeMode themeMode;
@@ -12,6 +13,7 @@ class AppSettings {
   final bool hapticsEnabled;
   final double soundVolume;
   final double musicVolume;
+  final MusicTrack musicTrack;
   final Difficulty defaultDifficulty;
   final int mistakeLimit;
   final bool highlightSameNumbers;
@@ -31,6 +33,7 @@ class AppSettings {
     this.hapticsEnabled = true,
     this.soundVolume = 0.7,
     this.musicVolume = 0.4,
+    this.musicTrack = MusicTrack.chillLoop,
     this.defaultDifficulty = Difficulty.easy,
     this.mistakeLimit = 3,
     this.highlightSameNumbers = true,
@@ -51,6 +54,7 @@ class AppSettings {
     bool? hapticsEnabled,
     double? soundVolume,
     double? musicVolume,
+    MusicTrack? musicTrack,
     Difficulty? defaultDifficulty,
     int? mistakeLimit,
     bool? highlightSameNumbers,
@@ -70,6 +74,7 @@ class AppSettings {
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       soundVolume: soundVolume ?? this.soundVolume,
       musicVolume: musicVolume ?? this.musicVolume,
+      musicTrack: musicTrack ?? this.musicTrack,
       defaultDifficulty: defaultDifficulty ?? this.defaultDifficulty,
       mistakeLimit: mistakeLimit ?? this.mistakeLimit,
       highlightSameNumbers: highlightSameNumbers ?? this.highlightSameNumbers,
@@ -92,6 +97,7 @@ class AppSettings {
         'hapticsEnabled': hapticsEnabled,
         'soundVolume': soundVolume,
         'musicVolume': musicVolume,
+        'musicTrack': musicTrack.name,
         'defaultDifficulty': defaultDifficulty.name,
         'mistakeLimit': mistakeLimit,
         'highlightSameNumbers': highlightSameNumbers,
@@ -113,6 +119,7 @@ class AppSettings {
         hapticsEnabled: json['hapticsEnabled'] as bool? ?? true,
         soundVolume: (json['soundVolume'] as num?)?.toDouble() ?? 0.7,
         musicVolume: (json['musicVolume'] as num?)?.toDouble() ?? 0.4,
+        musicTrack: MusicTrack.fromName(json['musicTrack']),
         defaultDifficulty: Difficulty.fromString(
             json['defaultDifficulty'] as String? ?? 'easy'),
         mistakeLimit: json['mistakeLimit'] as int? ?? 3,

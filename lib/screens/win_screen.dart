@@ -97,7 +97,7 @@ class _WinScreenState extends ConsumerState<WinScreen> {
     final sections = <Widget>[
       const Center(
         child: ExcludeSemantics(
-          child: PenguinLogo(size: 150, animated: true, happy: true),
+          child: PenguinLogo(size: 150, animated: true, expression: PenguinExpression.happy),
         ),
       ),
       const SizedBox(height: AppSpacing.lg),

@@ -249,13 +249,13 @@ class GameNotifier extends Notifier<GameState> {
             cells[p].copyWith(notes: cells[p].notes.toSet()..remove(number));
       }
     }
-    _apply(changes);
-
-    final completed = _completedUnits(state.puzzle, index);
+    final next = _applied(changes);
+    final completed = _completedUnits(next.puzzle, index);
     final mistakes = state.mistakes + (wrong ? 1 : 0);
     final lost =
         wrong && settings.mistakeLimit > 0 && mistakes >= settings.mistakeLimit;
-    state = state.copyWith(
+    // One update per move, so listeners see the move and its outcome together.
+    state = next.copyWith(
       mistakes: mistakes,
       completedCells: completed,
       completionTick: state.completionTick + (completed.isEmpty ? 0 : 1),
@@ -286,13 +286,15 @@ class GameNotifier extends Notifier<GameState> {
   }
 
   /// Applies cell changes as one undoable step.
-  void _apply(Map<int, SudokuCell> changes) {
+  void _apply(Map<int, SudokuCell> changes) => state = _applied(changes);
+
+  GameState _applied(Map<int, SudokuCell> changes) {
     final action = GameAction(
       {for (final i in changes.keys) i: state.puzzle.cells[i]},
       changes,
     );
     final puzzle = state.puzzle.withCells(changes);
-    state = state.copyWith(
+    return state.copyWith(
       puzzle: puzzle,
       moveCount: state.moveCount + 1,
       invalidCells: _conflicts(puzzle),

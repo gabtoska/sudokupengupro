@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/difficulty.dart';
+import '../models/music_track.dart';
 import '../providers/settings_provider.dart';
 import '../providers/stats_provider.dart';
 import '../theme/app_palette.dart';
@@ -147,9 +148,13 @@ class SettingsScreen extends ConsumerWidget {
             _SwitchRow(
               icon: Icons.music_note_rounded,
               title: 'Background music',
-              subtitle: 'A calm ambient loop',
+              subtitle: 'Choose a soundtrack for your game',
               value: settings.musicEnabled,
               onChanged: (_) => n.toggleMusic(),
+            ),
+            _MusicTrackRow(
+              track: settings.musicTrack,
+              onTap: () => _showMusicPicker(context, ref),
             ),
             if (settings.musicEnabled)
               _SliderRow(
@@ -182,6 +187,58 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  void _showMusicPicker(BuildContext context, WidgetRef ref) {
+    final selected = ref.read(settingsProvider).musicTrack;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, AppSpacing.sm),
+                child: Text(
+                  'Choose background music',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              for (final track in MusicTrack.values)
+                _MusicChoice(
+                  track: track,
+                  selected: track == selected,
+                  onTap: () {
+                    ref.read(settingsProvider.notifier).setMusicTrack(track);
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+              const SizedBox(height: AppSpacing.xs),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  'All tracks are licensed CC0 for commercial use. '
+                  'Artist credits are included with the app.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppTheme.textSecondary(Theme.of(context).brightness),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showClearStatsDialog(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
@@ -211,6 +268,125 @@ class SettingsScreen extends ConsumerWidget {
             child: const Text('Clear'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MusicTrackRow extends StatelessWidget {
+  final MusicTrack track;
+  final VoidCallback onTap;
+
+  const _MusicTrackRow({required this.track, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 0.98,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            const _LeadingIcon(icon: Icons.queue_music_rounded),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    track.title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '${track.description} · ${track.artist}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppTheme.textSecondary(theme.brightness),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Icon(
+              Icons.expand_more_rounded,
+              color: AppTheme.textSecondary(theme.brightness),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MusicChoice extends StatelessWidget {
+  final MusicTrack track;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _MusicChoice({
+    required this.track,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 0.98,
+      selected: selected,
+      radius: AppRadius.md,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: selected
+              ? theme.colorScheme.primary.withValues(alpha: 0.1)
+              : AppTheme.surfaceAlt(theme.brightness),
+          borderRadius: AppRadius.brMd,
+          border: Border.all(
+            color: selected
+                ? theme.colorScheme.primary.withValues(alpha: 0.4)
+                : AppTheme.border(theme.brightness),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              color: selected
+                  ? theme.colorScheme.primary
+                  : AppTheme.textSecondary(theme.brightness),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(track.title, style: theme.textTheme.titleSmall),
+                  Text(
+                    '${track.description} · ${track.artist}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppTheme.textSecondary(theme.brightness),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

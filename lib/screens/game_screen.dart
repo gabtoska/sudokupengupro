@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,7 +15,7 @@ import '../widgets/confetti_overlay.dart';
 import '../widgets/gradient_background.dart';
 import '../widgets/hint_card.dart';
 import '../widgets/number_pad.dart';
-import '../widgets/penguin_face.dart';
+import '../widgets/penguin_coach.dart';
 import '../widgets/penguin_logo.dart';
 import '../widgets/pressable.dart';
 import '../widgets/sudoku_grid.dart';
@@ -33,81 +32,126 @@ class GameScreen extends ConsumerStatefulWidget {
 class _GameScreenState extends ConsumerState<GameScreen> {
   late final GameNotifier _game;
   late final Timer _clock;
-  late final Timer _cheer;
   late final AppLifecycleListener _lifecycle;
-  Timer? _messageTimer;
-  String? _message;
-  PenguinMood _mood = PenguinMood.neutral;
-  final _random = Random();
+  String _message = "I'm cheering for you! Let's take it one square at a time.";
+  PenguinMood _mood = PenguinMood.encouraging;
+  int _cheerCount = 0;
+
+  static const _cheers = [
+    'Nice thinking! Every square is a little step forward.',
+    "Happy flippers! You're making progress.",
+    'Keep going. Small steps solve big puzzles!',
+    "You've got this! Take your time and trust your logic.",
+  ];
+  static const _errorMessages = [
+    'A little wobble is okay! Check the row, column, and box.',
+    "Deep breath! Try another number. I'm still cheering for you.",
+    'Mistakes help us learn. Use notes to explore your next move.',
+  ];
 
   @override
   void initState() {
     super.initState();
     _game = ref.read(gameProvider.notifier);
     _clock = Timer.periodic(const Duration(seconds: 1), (_) => _game.tick());
-    _cheer = Timer.periodic(const Duration(minutes: 2), (_) {
-      if (ref.read(gameProvider).isPlaying) _say(_cheers, PenguinMood.happy);
-    });
     // Leaving the app pauses the game, so the clock only counts play time.
     _lifecycle = AppLifecycleListener(onHide: _game.pause);
     ref.listenManual(gameProvider, _onChange);
-    ref.read(audioServiceProvider).playBackgroundMusic();
+    ref.read(audioServiceProvider).ensureBackgroundMusic();
   }
 
   @override
   void dispose() {
     _clock.cancel();
-    _cheer.cancel();
-    _messageTimer?.cancel();
     _lifecycle.dispose();
     super.dispose();
   }
 
   // ── Reactions ─────────────────────────────────────────────
 
+  void _say(String message, PenguinMood mood) {
+    setState(() {
+      _message = message;
+      _mood = mood;
+    });
+  }
+
   void _onChange(GameState? before, GameState now) {
     if (!mounted || before == null) return;
-    if (now.status == GameStatus.won && before.status != GameStatus.won) {
+    if (now.status == GameStatus.won) {
+      if (before.status == GameStatus.won) return;
       Navigator.of(context)
           .pushReplacement(appRoute<void>(context, const WinScreen()));
+    } else if (before.puzzle.createdAt != now.puzzle.createdAt ||
+        now.moveCount < before.moveCount) {
+      _cheerCount = 0;
+      _say(
+        "A fresh start! Let's take it one square at a time.",
+        PenguinMood.encouraging,
+      );
     } else if (now.status == GameStatus.lost) {
-      setState(() => _mood = PenguinMood.crying);
-    } else if (before.status == GameStatus.lost) {
-      setState(() => _mood = PenguinMood.neutral);
-    } else if (now.mistakes > before.mistakes) {
-      _say(_oops, PenguinMood.sad);
+      _say(
+        "Every puzzle is practice. I'm ready to try again with you!",
+        PenguinMood.gentle,
+      );
     } else if (now.hint != null && before.hint == null) {
-      _say(_hints, PenguinMood.happy);
-    } else if (now.completionTick > before.completionTick) {
-      _say(_praise, PenguinMood.happy);
+      _say(
+        "Let's look at this together. The highlighted squares hold the clue.",
+        PenguinMood.thinking,
+      );
+    } else if (now.moveCount > before.moveCount) {
+      _reactToMove(before, now);
+    } else if (now.notesMode != before.notesMode) {
+      _say(
+        now.notesMode
+            ? 'Pencil in the possibilities. Little notes, big ideas!'
+            : 'Ready to place a number? Check its row, column, and box.',
+        PenguinMood.thinking,
+      );
     }
   }
 
-  void _say(List<String> lines, PenguinMood mood) {
-    _messageTimer?.cancel();
-    setState(() {
-      _message = lines[_random.nextInt(lines.length)];
-      _mood = mood;
-    });
-    _messageTimer = Timer(const Duration(seconds: 3), () {
-      if (!mounted) return;
-      setState(() {
-        _message = null;
-        _mood = PenguinMood.neutral;
-      });
-    });
+  void _reactToMove(GameState before, GameState now) {
+    final index = now.undoStack.last.focusIndex;
+    final cell = now.puzzle.cells[index];
+    if (cell.isHint) {
+      final encouragement = switch (now.hintsUsed % 3) {
+        1 => 'Now check what it unlocks!',
+        2 => 'A little teamwork goes a long way!',
+        _ => 'You can take it from here!',
+      };
+      _say(
+        'Row ${cell.row + 1}, column ${cell.col + 1} is ${cell.value}. '
+        '$encouragement',
+        PenguinMood.thinking,
+      );
+    } else if (now.mistakes > before.mistakes) {
+      _say(
+        _errorMessages[(now.mistakes - 1) % _errorMessages.length],
+        PenguinMood.gentle,
+      );
+    } else if (now.completionTick > before.completionTick) {
+      _say(
+        'A whole group complete! Give yourself a little flipper-five.',
+        PenguinMood.celebrating,
+      );
+    } else if (cell.value != null && !now.invalidCells.contains(index)) {
+      _say(_cheers[_cheerCount++ % _cheers.length], PenguinMood.celebrating);
+    }
   }
 
-  static const _cheers = [
-    'You can do it!',
-    'I believe in you!',
-    'Keep going!',
-    "You're doing great!",
-    'You got this!',
-  ];
-  static const _oops = ['Oops!', 'Try again!', 'No worries!', 'It happens!'];
-  static const _hints = ["Here's a hint!", 'This might help!', 'Look here!'];
-  static const _praise = ['Nice!', 'Great job!', 'Awesome!', 'Well done!'];
+  void _requestHint() {
+    final before = ref.read(gameProvider);
+    _game.requestHint();
+    if (before.isPlaying &&
+        before.hintsRemaining <= 0 &&
+        ref.read(gameProvider).hint == null) {
+      _say(
+        'No hints left, but you can do this! Look for a row with one gap.',
+        PenguinMood.thinking,
+      );
+    }
+  }
 
   // ── Keyboard ──────────────────────────────────────────────
 
@@ -165,7 +209,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         _game.eraseCell,
       LogicalKeyboardKey.keyN => _game.toggleNotesMode,
       LogicalKeyboardKey.keyA => _game.fillNotes,
-      LogicalKeyboardKey.keyH => _game.requestHint,
+      LogicalKeyboardKey.keyH => _requestHint,
       LogicalKeyboardKey.keyU => _game.undo,
       LogicalKeyboardKey.keyR => _game.redo,
       _ => null,
@@ -245,12 +289,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final settings = ref.watch(settingsProvider);
     final status = SizedBox(
       height: l.statusHeight,
-      child: _StatusBar(
-        game: game,
-        mistakeLimit: settings.mistakeLimit,
-        compact: l.statusHeight < 56,
-        mood: _mood,
+      child: PenguinCoach(
         message: _message,
+        mood: _mood,
+        mistakes: game.mistakes,
+        mistakeLimit: settings.autoValidate ? settings.mistakeLimit : 0,
+        moveCount: game.moveCount,
+        progress: game.puzzle.progress,
       ),
     );
     final board = Stack(
@@ -409,8 +454,9 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         label: 'Hint',
         shortcut: 'H',
         badge: game.hintsRemaining,
-        enabled: !paused && game.hintsRemaining > 0,
-        onTap: _game.requestHint,
+        // Stays live at zero so Pengu can answer with encouragement.
+        enabled: !paused,
+        onTap: _requestHint,
       ),
     ];
   }
@@ -481,123 +527,6 @@ class _Clock extends ConsumerWidget {
           fontWeight: FontWeight.w700,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
-      ),
-    );
-  }
-}
-
-class _StatusBar extends StatelessWidget {
-  final GameState game;
-  final int mistakeLimit;
-  final bool compact;
-  final PenguinMood mood;
-  final String? message;
-
-  const _StatusBar({
-    required this.game,
-    required this.mistakeLimit,
-    required this.compact,
-    required this.mood,
-    this.message,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final b = theme.brightness;
-    final progress = game.puzzle.progress;
-    return Row(
-      children: [
-        PenguinFace(
-          mood: mood,
-          message: message,
-          size: compact ? 44 : 60,
-          keepMood: game.status == GameStatus.lost,
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    '${(progress * 100).floor()}%',
-                    textScaler: TextScaler.noScaling,
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const Spacer(),
-                  _Mistakes(count: game.mistakes, limit: mistakeLimit),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: progress),
-                  duration: reduceMotion(context)
-                      ? Duration.zero
-                      : AppDurations.medium,
-                  builder: (_, v, _) => LinearProgressIndicator(
-                    value: v,
-                    minHeight: 8,
-                    semanticsLabel: 'Puzzle progress',
-                    backgroundColor: AppTheme.border(b),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Mistakes extends StatelessWidget {
-  final int count;
-  final int limit;
-
-  const _Mistakes({required this.count, required this.limit});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final b = theme.brightness;
-    final hearts = limit > 0 && limit <= 5;
-    return Semantics(
-      label: limit > 0
-          ? '$count of $limit mistakes'
-          : plural(count, 'mistake'),
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (hearts)
-            for (var i = 0; i < limit; i++)
-              Padding(
-                padding: const EdgeInsets.only(left: 3),
-                child: Icon(
-                  i < limit - count
-                      ? Icons.favorite_rounded
-                      : Icons.heart_broken_outlined,
-                  size: 20,
-                  color: i < limit - count
-                      ? AppTheme.errorNumberColor(b)
-                      : AppTheme.textTertiary(b),
-                ),
-              )
-          else
-            Text(
-              limit > 0 ? '$count/$limit mistakes' : plural(count, 'mistake'),
-              textScaler: TextScaler.noScaling,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textSecondary(b),
-              ),
-            ),
-        ],
       ),
     );
   }

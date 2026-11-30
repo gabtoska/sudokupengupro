@@ -45,7 +45,7 @@ class GameLayout {
     final panel = (width * 0.36).clamp(230.0, 380.0);
     final board = math.min(math.min(height, width - panel - gap), 820.0);
     final roomy = height >= 420;
-    final status = roomy ? 64.0 : 44.0;
+    final status = height >= 540 ? 132.0 : (roomy ? 72.0 : 56.0);
     final inner = roomy ? AppSpacing.sm : AppSpacing.xs;
     final actions = ActionButtons.heightFor(showLabels: roomy);
     final room = height - status - actions - inner * 2;
@@ -71,12 +71,12 @@ class GameLayout {
     final enough = width < 560 ? width * 0.97 : width * 0.82;
     GameLayout? best;
     for (final (cols, key, status, labels, gap) in [
-      (3, 60.0, 64.0, true, 14.0),
-      (3, 52.0, 64.0, true, 12.0),
-      (width >= 560 ? 9 : 5, 60.0, 64.0, true, 12.0),
-      (5, 52.0, 56.0, true, 10.0),
-      (5, 48.0, 48.0, false, 8.0),
-      (5, 44.0, 44.0, false, 6.0),
+      (3, 60.0, 112.0, true, 14.0),
+      (3, 52.0, 112.0, true, 12.0),
+      (width >= 560 ? 9 : 5, 60.0, 112.0, true, 12.0),
+      (5, 52.0, 88.0, true, 10.0),
+      (5, 48.0, 64.0, false, 8.0),
+      (5, 44.0, 52.0, false, 6.0),
     ]) {
       final fixed = status +
           ActionButtons.heightFor(showLabels: labels) +
